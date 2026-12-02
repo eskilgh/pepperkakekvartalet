@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pepperkakekvartalet – Steenstrups gate · Helgesens gate · Markveien</title>
+<style>
+:root{--bg:#f6efe4;--ink:#3b2a1e;--muted:#7b6757;--card:#fffaf2;--line:#e4d5c0;--accent:#b5462f;--green:#2f6b4f}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 350px;height:100vh}
+#stage{position:relative;min-height:0;overflow:hidden;background:linear-gradient(#bcd6ee,#eef2f3 70%);transition:background .4s}
+#c{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
+#tabs{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.tab{border:1px solid rgba(59,42,30,.25);background:rgba(255,250,242,.9);color:var(--ink);border-radius:999px;padding:7px 14px 7px 8px;font:inherit;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;backdrop-filter:blur(4px)}
+.tab b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px}
+.tab[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.tab[aria-selected=true] b{background:#fff;color:var(--accent)}
+#views{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 24px)}
+.view{border:1px solid rgba(59,42,30,.2);background:rgba(255,250,242,.85);border-radius:8px;padding:5px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink)}
+.view:hover,.tab:hover{filter:brightness(.96)}
+#hint{position:absolute;right:14px;bottom:50px;font-size:12px;color:rgba(40,30,20,.6);pointer-events:none;text-shadow:0 0 4px #fff}
+#stage.dark #hint{color:rgba(255,255,255,.65);text-shadow:none}
+#err{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-weight:600;background:var(--bg)}
+#err[hidden]{display:none}
+#panel{overflow:auto;border-left:1px solid var(--line);background:var(--card);padding:18px 18px 28px}
+h1{font-size:20px;margin:0 0 2px;letter-spacing:.2px}
+.sub{margin:0 0 14px;color:var(--muted);font-size:13px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:20px 0 8px}
+h3{font-size:16px;margin:0 0 6px}
+#prop{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+#prop p{margin:0 0 8px}
+#prop ul{margin:0 0 8px;padding-left:18px}
+#prop li{margin:2px 0}
+.stars{color:var(--accent);letter-spacing:2px}
+.meta{font-size:12.5px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted)}
+td.n,th.n{text-align:right;white-space:nowrap}
+select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.sum{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:8px 0 10px;font-size:13px}
+.sum span:nth-child(odd){color:var(--muted)}
+.fact{display:grid;grid-template-columns:14px 1fr;gap:4px 8px;margin:0 0 10px;font-size:13px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.25);margin-top:3px}
+.fact b{display:block}
+label.chk{display:flex;gap:8px;align-items:center;margin:4px 0;cursor:pointer}
+.btnlink{display:inline-block;margin-top:4px;padding:8px 14px;border-radius:8px;background:var(--accent);color:#fff;font-weight:600;text-decoration:none}
+.btnlink:hover{filter:brightness(.94)}
+.src{font-size:12.5px;color:var(--muted)}
+.src a{color:var(--green)}
+@media (max-width:980px){
+  #app{grid-template-columns:1fr;height:auto}
+  #stage{height:66vh;min-height:380px}
+  #panel{border-left:0;border-top:1px solid var(--line);overflow:visible}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <canvas id="c" tabindex="0" aria-label="3D-skisse av pepperkakekvartalet"></canvas>
+    <div id="tabs" role="tablist" aria-label="Forslag"></div>
+    <div id="views"></div>
+    <div id="hint">Dra for å rotere · rull for å zoome · høyreklikk-dra for å flytte</div>
+    <div id="err" hidden>Kunne ikke laste 3D-biblioteket (three.js). Sjekk nettforbindelsen og last siden på nytt.</div>
+  </main>
+  <aside id="panel">
+    <h1>Pepperkakekvartalet</h1>
+    <p class="sub">Steenstrups gate 5 → Helgesens gate 5 → Markveien 27–29, Grünerløkka</p>
+    <div id="prop"></div>
+
+    <h2>Mål for baksten</h2>
+    <label>Målestokk
+      <select id="scale">
+        <option value="100">1:100 – stort og detaljert</option>
+        <option value="150" selected>1:150 – anbefalt</option>
+        <option value="200">1:200 – kompakt</option>
+      </select>
+    </label>
+    <div id="dims"></div>
+    <a id="maler" class="btnlink" href="bakemaler.html">Åpne bakemaler for dette forslaget →</a>
+
+    <h2>De fire gårdene</h2>
+    <div id="facts"></div>
+
+    <h2>Visning</h2>
+    <label class="chk"><input type="checkbox" id="lbl" checked> Vis adresser</label>
+    <label class="chk"><input type="checkbox" id="rot" checked> Roter sakte</label>
+
+    <h2>Kilder og forbehold</h2>
+    <div class="src">
+      Fotavtrykk og mål: <a href="https://www.openstreetmap.org/#map=19/59.92433/10.75675" target="_blank" rel="noopener">OpenStreetMap</a>.
+      Fasader, etasjer og farger: Google Maps Street View (Helgesens gate, Markveien og Steenstrups gate).
+      Historikk: <a href="https://oslobyleksikon.no/side/Steenstrups_gate" target="_blank" rel="noopener">Oslo byleksikon</a> og
+      <a href="https://no.wikipedia.org/wiki/Markveien_(Oslo)" target="_blank" rel="noopener">Wikipedia</a>.
+      Bakgårdsfasader, takform og piper er ikke synlige fra gata og er forenklet. Hesteskoen er rettet opp til rette vinkler.
+    </div>
+  </aside>
+</div>
+
+<script>
+(function(){
+'use strict';
+const CDN=['https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js','https://unpkg.com/three@0.149.0/build/three.min.js'];
+(function load(i){
+  if(window.THREE) return start();
+  if(i>=CDN.length){ document.getElementById('err').hidden=false; return; }
+  const s=document.createElement('script'); s.src=CDN[i]; s.onload=start; s.onerror=()=>load(i+1); document.head.appendChild(s);
+})(0);
+
+/* ───────────── Data: kvartalet i meter (x = øst, z = sør, origo = hjørnet Steenstrups gate/Helgesens gate) ───────────── */
+const CH=2.6;            // avskåret hjørne
+const PLINTH=0.9;
+const BLD={
+  A:{id:'A',adr:'Helgesens gate 5',type:'L',pos:[0,0],rot:0,La:20,Da:11,Lb:23.5,Db:11,eave:15.0,rise:2.6,floors:[3.9,3.5,3.4,3.3],
+     fac:{a:{axes:8,ground:['g','w','w','s','sd','w','w','w']},ch:{axes:1,ground:['w']},b:{axes:9,ground:['w','w','w','w','d','w','w','w','w']},ya:{axes:4},yb:{axes:5}},
+     orn:{bands:true,corn:[1,2],pil:[1],quoins:true,rustic:true},lab:[8,8]},
+  B:{id:'B',adr:'Markveien 27',type:'L',pos:[40,0],rot:-Math.PI/2,La:22,Da:11.5,Lb:20,Db:11.5,eave:11.6,rise:2.6,mansard:true,floors:[4.0,3.5,3.2],
+     fac:{a:{axes:8,ground:['w','A','w','w','w','w','s','s']},ch:{axes:1,ground:['sd']},b:{axes:7,ground:['s','w','w','w','w','w','w']},ya:{axes:4},yb:{axes:3}},
+     orn:{bands:true,corn:[1],rustic:true},lab:[32,8]},
+  C:{id:'C',adr:'Steenstrups gate 5',type:'I',x0:0,x1:12,z0:23.5,z1:46,street:'W',eave:14.6,rise:2.7,floors:[3.8,3.4,3.3,3.2],
+     fac:{s:{axes:10,ground:['w','w','w','w','p','w','w','w','w','w'],pilasters:[0,2,8,10]},y:{axes:10},e:{axes:0}},
+     orn:{bands:true,rustic:true},lab:[6,35],endText:'GOD',
+     /* porten slik den er i Street View: rett overligger, rød tofløyet dør med glass og høyt overlys */
+     port:{kind:'door',w:1.8,hf:0.8,nr:'5'}},
+  D:{id:'D',adr:'Markveien 29',type:'I',x0:28.5,x1:40,z0:22,z1:44.5,street:'E',eave:13.8,rise:2.6,floors:[3.6,3.2,3.1,3.0],
+     fac:{s:{axes:9,ground:['w','w','w','w','p','w','w','w','w']},y:{axes:9},e:{axes:0}},
+     orn:{bands:false},lab:[34,33],endText:'JUL',
+     /* midt på fasaden: rett åpning med svart smijernsport, mørkt overfelt, husnummerskilt og kuppellampe */
+     port:{kind:'iron',w:2.0,hf:0.74,nr:'29',lamp:true}}
+};
+
+/* ───────────── Forslagene ───────────── */
+const GB='#b5723d', GBD='#93592c', ICE='#fffaf2';
+const CANDY=['#e23b3b','#f4b400','#2f9e5b','#2b7fd9','#f06aa8','#ff8a1f'];
+const gb=(door,pane,extra)=>Object.assign({up:GB,gr:GB,trim:ICE,frame:ICE,door,plinth:GB,pane,roof:GBD},extra||{});
+const THEMES={
+  real:{key:'real',nr:1,name:'Naturtro Løkka',mode:'fill',chamfer:true,roof:'slate',
+    sky:'linear-gradient(#bcd6ee,#eef2f3 70%)',hemi:[0xffffff,0x9a8f84,0.74],sun:[0xfff4e0,0.82],
+    ground:{base:'#cfcac2',road:'#8d8f93',walk:'#bdb8b0',yard:'#b7b39f',text:'#ffffff',muted:'#8b857c'},
+    b:{A:{up:'#94a58d',gr:'#8c9d86',trim:'#f4f2e9',frame:'#2c2724',door:'#5b3b28',plinth:'#8d6a5c',roof:'#4b4d52'},
+       B:{up:'#efe7d3',gr:'#b9a68e',trim:'#f8f3e6',frame:'#2d2d2b',door:'#5c4231',plinth:'#9a9690',roof:'#2e2f33'},
+       C:{up:'#dcbda6',gr:'#c48f7d',trim:'#ead3c1',frame:'#a6553d',door:'#a33a30',plinth:'#9a948c',roof:'#5a524d'},
+       D:{up:'#f2f1ec',gr:'#e0e0db',trim:'#fcfcf9',frame:'#34403a',door:'#26282a',plinth:'#9c9a96',roof:'#3c3d40'}},
+    text:'Hver gård i sin virkelige farge: salviegrønn hjørnegård, kremhvit gård med svart mansardtak og buede arker, hvit «seilduksgård» og lakserosa gård i Steenstrups gate. Mest gjenkjennelig – naboene ser straks hvilket kvartal det er.',
+    how:['Farg kongeglasur i fire toner og «flo» veggflatene, eller kle dem med tynn marsipan.','Vinduer i mørk sjokolade; hvite omramminger, bånd og gesimser sprøytes til slutt.','Tak av mørk sjokoladeplate eller lakris; mansardtaket bygges av to bratte lister + lokk.'],
+    stars:4,level:'Krevende – mange farger og mye sprøytearbeid'},
+  classic:{key:'classic',nr:2,name:'Klassisk pepperkake',mode:'piped',chamfer:true,icing:true,roof:'scallop',extras:['snowman'],
+    sky:'linear-gradient(#efe0c9,#fbf4e8 70%)',hemi:[0xffffff,0xb39a80,0.78],sun:[0xfff1dc,0.8],
+    ground:{base:'#f8f6f1',road:'#e9e6df',walk:'#f3f0ea',yard:'#f3f1ea',text:'#93592c',muted:'#b9a892'},
+    b:{A:gb('#2f7d4f','#7c4a26'),B:gb('#c0392b','#7c4a26'),C:gb('#c0392b','#7c4a26'),D:gb('#2f7d4f','#7c4a26')},
+    text:'Alt i brun pepperkake – arkitekturen tegnes med hvit glasur: vinduskors, gesimser, pilastre, hjørnekvadre og de buede arkene. Gårdene skilles av detaljene i stedet for fargen.',
+    how:['Sprøytepose med tynn tyll (nr. 1–2) til vinduer, bredere tyll til gesims og snø.','Skjelltak: buer av glasur i forskjøvne rader; istapper trekkes ned fra gesimsen.','Røde og grønne dører med liten krans, «GOD JUL» på de to gavlveggene mot sør.'],
+    stars:3,level:'Middels – én glasur, men tålmodighetsarbeid'},
+  candy:{key:'candy',nr:3,name:'Godterikvartalet',mode:'piped',chamfer:false,simplify:true,uniform:14,icing:true,candy:true,extras:['lollipops'],
+    sky:'linear-gradient(#ffd9e6,#fff6ea 70%)',hemi:[0xffffff,0xc9a58c,0.8],sun:[0xffffff,0.8],
+    ground:{base:'#fbf8f3',road:'#f0e6e0',walk:'#f8f2ee',yard:'#f6f1ea',text:'#c0392b',muted:'#d2b7a5'},
+    b:{A:gb('#2f9e5b','#d5efcf',{roofKind:'nonstop'}),B:gb('#3a3033','#fff0b0',{roofKind:'lakris'}),C:gb('#f06aa8','#ffd9e8',{roofKind:'skum'}),D:gb('#2b7fd9','#d9edff',{roofKind:'hvit'})},
+    text:'Forenklet og barnevennlig: rette hjørner, lik vegghøyde hele veien, saltak uten mansard og halvparten så mange (dobbelt så store) vinduer. Hver gård får sitt eget godteritak.',
+    how:['Helgesens gate 5: Non Stop på hvit glasur. Markveien 27: lakris og lakriskonfekt.','Steenstrups gate 5: rosa og hvitt skum. Markveien 29: hvit sjokolade og sølvkuler.','Vindusruter av farget glasur, Non Stop langs etasjebåndet, kjærlighet på pinne som gatetrær.'],
+    stars:2,level:'Enklest – få mål, rette kutt, fint å lage med barn'},
+  night:{key:'night',nr:4,name:'Julenatt på Løkka',mode:'piped',chamfer:true,icing:true,glow:1.15,roof:'snow',dark:true,snowfall:true,extras:['snowman'],
+    sky:'linear-gradient(#0b1430,#22315c 75%,#3a4672)',hemi:[0x6f84c8,0x1d1712,0.34],sun:[0x9fb4ff,0.32],
+    ground:{base:'#e3e9f4',road:'#cfd6e6',walk:'#dde4f0',yard:'#dbe2ee',text:'#5c6c94',muted:'#a9b4cf'},
+    b:{A:gb('#2f7d4f','#4a2d18'),B:gb('#c0392b','#4a2d18'),C:gb('#c0392b','#4a2d18'),D:gb('#2f7d4f','#4a2d18')},
+    text:'Vinduene skjæres ut og fylles med smeltede gule drops («sukkerglass»). En lyslenke inni gir varmt lys i rutene, takene er tunge av snø, og i bakgården står juletreet med lys.',
+    how:['Skjær ut vinduene før steking; fyll med knuste drops de siste 3–4 minuttene i ovnen.','Batteridrevet LED-lenke legges inne i fløyene – la én takflate ligge løs så dere kommer til.','Tykk hvit glasur som snø på tak og gesims, melis siktes over til slutt.'],
+    stars:4,level:'Krevende – utskjæring og sukkerglass, men størst effekt'}
+};
+const FACTS=[
+  ['A','#94a58d','Helgesens gate 5','Hjørnegård mot Steenstrups gate, listeført leiegård fra 1880-/90-årene. Fire etasjer, salviegrønn puss med hvite omramminger og hjørnekvadre, avskåret hjørne, portrom og butikklokale mot Helgesens gate.'],
+  ['B','#efe7d3','Markveien 27','Hjørnegård mot Markveien, listeført bolig- og forretningsgård. Tre etasjer + mansardloft med buede arker, kremhvit puss over mørkere rustikk 1. etasje, butikkdør i det avskårne hjørnet.'],
+  ['D','#f2f1ec','Markveien 29','En av de fem «seilduksgårdene» bygd for arbeiderne ved Christiania Seildugsfabrik på 1870-tallet. Fire etasjer, enkel hvit fasade med ni vindusakser. Portrommet ligger midt på fasaden: rett åpning med svart smijernsport, mørkt overfelt, nummerskilt og kuppellampe. I modellen står porten åpen inn til bakgården.'],
+  ['C','#dcbda6','Steenstrups gate 5','Fire etasjer i lakserosa puss med mørkere rustikk 1. etasje, pilastre og rødbrune vinduer. Ti vindusakser. Porten er en rød tofløyet dør med glass og høyt overlys; i modellen står den åpen inn til bakgården.']
+];
+
+/* ───────────── Hjelpere ───────────── */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function gingerFill(g,W,H,base,r){g.fillStyle=base;g.fillRect(0,0,W,H);const n=Math.round(W*H/110);for(let i=0;i<n;i++){g.fillStyle=r()<0.5?'rgba(70,35,10,0.10)':'rgba(255,220,170,0.09)';g.beginPath();g.arc(r()*W,r()*H,0.6+r()*1.7,0,6.2832);g.fill();}}
+const scaleFloors=(fl,eave)=>{const k=(eave-PLINTH)/fl.reduce((a,b)=>a+b,0);return fl.map(f=>f*k);};
+const nb=(v,d=1)=>v.toFixed(d).replace('.',',');
+
+/* ───────────── Fasadetegning (lerret → tekstur) ───────────── */
+const PX=40;
+function drawFacade(spec,T){
+  const W=Math.max(16,Math.round(spec.w*PX)),H=Math.round(spec.h*PX);
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+  let ev=null,e=null;
+  if(T.glow){ev=document.createElement('canvas');ev.width=W;ev.height=H;e=ev.getContext('2d');e.fillStyle='#000';e.fillRect(0,0,W,H);}
+  const r=rng(hash(spec.id+T.key)),col=spec.col,piped=T.mode==='piped',street=spec.kind==='street',orn=spec.orn||{};
+  const X=m=>m*PX,Y=m=>H-m*PX;
+  const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(X(x),Y(y+h),w*PX,h*PX);};
+  const line=(x0,y0,x1,y1,lw,c)=>{g.strokeStyle=c||ICE;g.lineWidth=(lw||0.09)*PX;g.lineCap='round';g.beginPath();g.moveTo(X(x0),Y(y0));g.lineTo(X(x1),Y(y1));g.stroke();};
+  const dot=(x,y,rad,c)=>{g.fillStyle=c||ICE;g.beginPath();g.arc(X(x),Y(y),rad*PX,0,6.2832);g.fill();};
+  const arch=(ctx,x,y,w,h,rise)=>{ctx.beginPath();ctx.moveTo(X(x-w/2),Y(y));ctx.lineTo(X(x-w/2),Y(y+h-rise));ctx.ellipse(X(x),Y(y+h-rise),w/2*PX,rise*PX,0,Math.PI,0,false);ctx.lineTo(X(x+w/2),Y(y));ctx.closePath();};
+  function glass(x,y,w,h,on,round){
+    const px=X(x),py=Y(y+h),pw=w*PX,ph=h*PX;let fill;
+    if(!piped){const gr=g.createLinearGradient(0,py,0,py+ph);gr.addColorStop(0,'#6f8494');gr.addColorStop(1,'#35424d');fill=gr;}
+    else if(T.glow){if(on){const gr=g.createLinearGradient(0,py,0,py+ph);gr.addColorStop(0,'#ffe9a8');gr.addColorStop(1,'#ffb347');fill=gr;}else fill='#4a2d18';}
+    else fill=col.pane;
+    g.fillStyle=fill;if(round){rr(g,px,py,pw,ph,0.1*PX);g.fill();}else g.fillRect(px,py,pw,ph);
+    if(e&&on){e.fillStyle='#ffc766';if(round){rr(e,px,py,pw,ph,0.1*PX);e.fill();}else e.fillRect(px,py,pw,ph);}
+  }
+  const yb=[spec.plinth];spec.floors.forEach((f,i)=>yb.push(yb[i]+f));
+  const n=spec.axes,m=n?Math.min(0.5,spec.w*0.04):0,pitch=n?(spec.w-2*m)/n:0,ax=i=>m+(i+0.5)*pitch;
+  const frieze=orn.bands?0.8:0.5,holes=[];
+
+  /* veggflate */
+  if(!piped){
+    R(0,0,spec.w,spec.h,col.up);
+    if(street){
+      R(0,yb[0],spec.w,spec.floors[0],col.gr);
+      if(orn.rustic)for(let y=yb[0]+0.42;y<yb[1]-0.2;y+=0.42)R(0,y,spec.w,0.045,'rgba(0,0,0,0.13)');
+    }
+    R(0,0,spec.w,spec.plinth,col.plinth);
+    if(street){
+      if(orn.bands)for(let i=2;i<yb.length-1;i++)R(0,yb[i]-0.08,spec.w,0.16,col.trim);
+      R(0,yb[1]-0.14,spec.w,0.28,col.trim);R(0,yb[1]-0.17,spec.w,0.03,'rgba(0,0,0,0.18)');
+      R(0,spec.h-frieze,spec.w,frieze,col.trim);R(0,spec.h-frieze-0.04,spec.w,0.04,'rgba(0,0,0,0.2)');
+      if(orn.bands)for(let x=0.15;x<spec.w;x+=0.5)R(x,spec.h-0.62,0.22,0.2,'rgba(0,0,0,0.10)');
+    }else if(spec.kind==='yard')R(0,spec.h-0.3,spec.w,0.3,'rgba(0,0,0,0.08)');
+  }else{
+    gingerFill(g,W,H,col.up,r);
+    if(street){g.fillStyle='rgba(70,30,5,0.13)';g.fillRect(0,Y(yb[1]),W,spec.floors[0]*PX);}
+  }
+
+  /* pilastre og hjørnekvadre */
+  if(street&&spec.pilasters)for(const k of spec.pilasters){
+    const x=clamp(m+k*pitch,0.32,spec.w-0.32);
+    if(!piped){R(x-0.24,yb[1],0.48,spec.h-frieze-yb[1],col.trim);R(x+0.24,yb[1],0.04,spec.h-frieze-yb[1],'rgba(0,0,0,0.12)');R(x-0.34,spec.h-frieze-0.25,0.68,0.25,col.trim);R(x-0.32,yb[1],0.64,0.22,col.trim);}
+    else{line(x-0.15,yb[1]+0.3,x-0.15,spec.h-1.0,0.06);line(x+0.15,yb[1]+0.3,x+0.15,spec.h-1.0,0.06);dot(x,yb[1]+0.18,0.11);dot(x,spec.h-0.9,0.11);}
+  }
+  if(street&&orn.quoins&&!T.simplify){
+    let k=0;for(let y=yb[1]+0.1;y<spec.h-frieze-0.4;y+=0.5,k++){
+      if(!piped){const q=k%2?0.55:0.36;R(0,y+0.03,q,0.44,col.trim);R(spec.w-q,y+0.03,q,0.44,col.trim);}
+      else if(k%2===0){dot(0.22,y,0.07);dot(spec.w-0.22,y,0.07);}
+    }
+  }
+  /* bånd i glasur */
+  if(piped&&street){
+    line(0,yb[1],spec.w,yb[1],0.09);
+    if(T.candy)for(let x=0.3,k=0;x<spec.w;x+=0.55,k++)dot(x,yb[1]-0.24,0.13,CANDY[(k+spec.id.charCodeAt(0))%CANDY.length]);
+    else for(let x=0.25;x<spec.w;x+=0.4)dot(x,yb[1]-0.2,0.06);
+    if(orn.bands&&!T.simplify)for(let i=2;i<yb.length-1;i++)line(0,yb[i]-0.02,spec.w,yb[i]-0.02,0.05);
+  }
+
+  /* åpninger */
+  function opening(kind,x,y0,fh,f){
+    if(kind==='w'){
+      const ww=Math.min(T.simplify?1.9:1.22,pitch*0.6),wh=fh*(f===0?0.56:0.57),sy=y0+fh*(f===0?0.22:0.26);
+      if(!piped){
+        if(street){
+          const pil=orn.pil&&orn.pil.includes(f)?0.1:0;
+          R(x-ww/2-0.14-pil,sy-0.14,ww+0.28+2*pil,wh+0.28,col.trim);
+          R(x-ww/2-0.24,sy-0.24,ww+0.48,0.11,col.trim);
+          if(orn.corn&&orn.corn.includes(f)){R(x-ww/2-0.3,sy+wh+0.2,ww+0.6,0.15,col.trim);R(x-ww/2-0.3,sy+wh+0.17,ww+0.6,0.03,'rgba(0,0,0,0.2)');}
+        }
+        R(x-ww/2,sy,ww,wh,col.frame);
+        const t=0.075,tr=sy+wh*0.66,pw=ww/2-1.5*t;
+        glass(x-ww/2+t,sy+t,pw,tr-sy-1.5*t);glass(x+0.5*t,sy+t,pw,tr-sy-1.5*t);
+        glass(x-ww/2+t,tr+0.5*t,pw,sy+wh-tr-1.5*t);glass(x+0.5*t,tr+0.5*t,pw,sy+wh-tr-1.5*t);
+      }else{
+        const on=r()<0.8;glass(x-ww/2,sy,ww,wh,on,true);
+        g.strokeStyle=ICE;g.lineWidth=0.085*PX;g.lineJoin='round';rr(g,X(x-ww/2),Y(sy+wh),ww*PX,wh*PX,0.1*PX);g.stroke();
+        line(x,sy,x,sy+wh,0.06);line(x-ww/2,sy+wh*0.66,x+ww/2,sy+wh*0.66,0.06);
+        if(street){
+          line(x-ww/2-0.15,sy-0.17,x+ww/2+0.15,sy-0.17,0.07);
+          if(orn.corn&&orn.corn.includes(f)&&!T.simplify)line(x-ww/2-0.2,sy+wh+0.27,x+ww/2+0.2,sy+wh+0.27,0.08);
+        }
+      }
+    }else if(kind==='d'){
+      const dw=Math.min(1.3,pitch*0.62),top=y0+fh*0.74,bot=0.3;
+      if(!piped){
+        R(x-dw/2-0.3,0,dw+0.6,bot,'rgba(255,255,255,0.25)');
+        R(x-dw/2-0.16,bot,dw+0.32,top-bot+0.16,col.trim);R(x-dw/2,bot,dw,top-bot,col.door);
+        glass(x-dw/2+0.1,top-0.55,dw-0.2,0.45);
+        for(const sx of[x-dw/2+0.12,x+0.06]){R(sx,bot+0.2,dw/2-0.18,0.9,'rgba(0,0,0,0.2)');R(sx,bot+1.3,dw/2-0.18,top-0.75-bot-1.3,'rgba(0,0,0,0.2)');}
+      }else{
+        g.fillStyle=col.door;rr(g,X(x-dw/2),Y(top),dw*PX,(top-bot)*PX,0.12*PX);g.fill();
+        g.strokeStyle=ICE;g.lineWidth=0.09*PX;g.stroke();dot(x+dw*0.28,bot+(top-bot)*0.45,0.07);
+        g.strokeStyle='#2e7d4f';g.lineWidth=0.11*PX;g.beginPath();g.arc(X(x),Y(top-0.75),0.25*PX,0,6.2832);g.stroke();dot(x,top-1.0,0.07,'#e23b3b');
+      }
+    }else if(kind==='g'||kind==='A'){
+      const gw=kind==='g'?Math.min(2.25,pitch*0.98):Math.min(1.5,pitch*0.7),top=y0+fh*0.8,rise=kind==='g'?0.55:0.5;
+      if(!piped){
+        g.fillStyle=col.trim;arch(g,x,0.12,gw+0.36,top-0.12+0.18,rise+0.1);g.fill();
+        g.fillStyle=col.door;arch(g,x,0.12,gw,top-0.12,rise);g.fill();
+        R(x-0.025,0.12,0.05,top-0.12,'rgba(0,0,0,0.35)');
+        for(const sx of[x-gw/2+0.15,x+0.1]){R(sx,0.4,gw/2-0.25,1.0,'rgba(0,0,0,0.18)');R(sx,1.6,gw/2-0.25,top-rise-1.75,'rgba(0,0,0,0.18)');}
+      }else{
+        g.fillStyle=kind==='g'?'#5a3218':col.door;arch(g,x,0.15,gw,top-0.15,rise);g.fill();
+        g.strokeStyle=ICE;g.lineWidth=0.09*PX;g.stroke();line(x,0.3,x,top-0.1,0.05);dot(x-0.16,1.5,0.06);dot(x+0.16,1.5,0.06);
+      }
+    }else if(kind==='p'){
+      /* åpent portrom med rett overligger: hullet stanses ut til slutt, her tegnes bare det som står rundt */
+      const P=spec.port,gw=P.gw,top=P.top,nr=street?P.nr:null;
+      if(!piped){
+        R(x-gw/2-0.09,0,gw+0.18,top+0.09,'rgba(0,0,0,0.22)');
+        if(nr){
+          R(x+gw/2+0.13,top*0.58-0.03,0.48,0.4,'rgba(0,0,0,0.3)');R(x+gw/2+0.15,top*0.58,0.44,0.34,'#f6f5ef');
+          g.fillStyle='#1d2433';g.font='bold '+Math.round(0.27*PX)+'px system-ui,Segoe UI,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(nr,X(x+gw/2+0.37),Y(top*0.58+0.16));
+        }
+      }
+      holes.push({x,gw,top,nr});
+    }else if(kind==='s'||kind==='sd'){
+      const sw=kind==='s'?Math.min(pitch*0.86,2.0):Math.min(1.25,pitch*0.62),bot=kind==='s'?y0+0.25:0.3,top=y0+fh*0.8;
+      if(!piped){
+        R(x-sw/2-0.1,bot-0.1,sw+0.2,top-bot+0.2,col.trim);R(x-sw/2,bot,sw,top-bot,col.frame);
+        glass(x-sw/2+0.07,bot+0.07,sw-0.14,top-bot-0.75);glass(x-sw/2+0.07,top-0.6,sw-0.14,0.53);
+      }else{
+        glass(x-sw/2,bot,sw,top-bot,true,true);
+        g.strokeStyle=ICE;g.lineWidth=0.09*PX;rr(g,X(x-sw/2),Y(top),sw*PX,(top-bot)*PX,0.1*PX);g.stroke();
+        line(x-sw/2,top-0.6,x+sw/2,top-0.6,0.06);
+      }
+    }
+  }
+  for(let f=0;f<spec.floors.length;f++)for(let i=0;i<n;i++){
+    let kind='w';
+    if(f===0&&spec.ground)kind=spec.ground[i]||'w';
+    if(f===0&&spec.kind==='yard'&&i===spec.yardDoor)kind='d';
+    opening(kind,ax(i),yb[f],spec.floors[f],f);
+  }
+
+  /* gavlvegg: glasurskrift */
+  if(spec.kind==='end'&&piped&&spec.text){
+    g.font='bold '+Math.round(3.1*PX)+'px Georgia,serif';g.textAlign='center';g.textBaseline='middle';
+    g.lineJoin='round';g.strokeStyle=ICE;g.lineWidth=0.13*PX;g.strokeText(spec.text,W/2,H*0.5);
+    g.fillStyle=T.candy?'#e23b3b':ICE;g.font=Math.round(2.2*PX)+'px Georgia,serif';g.fillText('♥',W/2,H*0.26);
+    for(let i=0;i<7;i++)dot(1+r()*(spec.w-2),1.5+r()*3.2,0.1);
+  }
+
+  if(!piped){
+    const gr=g.createLinearGradient(0,0,0,1.6*PX);gr.addColorStop(0,'rgba(0,0,0,0.20)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,W,1.6*PX);
+  }else{
+    if(spec.kind!=='end'){g.strokeStyle=ICE;g.lineWidth=0.08*PX;for(let x=0.3;x<spec.w;x+=0.6){g.beginPath();g.arc(X(x),Y(spec.h-0.55),0.3*PX,0,Math.PI,false);g.stroke();}}
+    g.fillStyle=ICE;g.beginPath();g.moveTo(0,0);g.lineTo(0,0.1*PX);
+    for(let x=0;x<W;){const dw=(0.25+r()*0.35)*PX,dl=(0.12+r()*r()*0.8)*PX;g.quadraticCurveTo(x+dw*0.5,dl*2,x+dw,(0.08+r()*0.08)*PX);x+=dw;}
+    g.lineTo(W,0);g.closePath();g.fill();
+    g.beginPath();g.moveTo(0,H);g.lineTo(0,H-0.2*PX);
+    for(let x=0;x<W;){const dw=(0.8+r()*1.2)*PX;g.quadraticCurveTo(x+dw/2,H-(0.25+r()*0.35)*PX,x+dw,H-(0.12+r()*0.1)*PX);x+=dw;}
+    g.lineTo(W,H);g.closePath();g.fill();
+  }
+  for(const h of holes){
+    g.clearRect(X(h.x-h.gw/2),Y(h.top),h.gw*PX,h.top*PX+2);
+    if(piped){
+      const a=h.x-h.gw/2-0.09,b=h.x+h.gw/2+0.09,t=h.top+0.09;line(a,0.05,a,t,0.1);line(a,t,b,t,0.1);line(b,t,b,0.05,0.1);
+      if(h.nr){g.fillStyle=ICE;g.font='bold '+Math.round(0.44*PX)+'px Georgia,serif';g.textAlign='center';g.textBaseline='middle';g.fillText(h.nr,X(h.x+h.gw/2+0.4),Y(h.top*0.62));}
+    }
+  }
+  return{cv,ev,holes:holes.length>0};
+}
+
+/* ───────────── Taktekstur (2 × 2 m flis) ───────────── */
+function drawRoof(kind,c){
+  const S=256,u=S/2,cv=document.createElement('canvas');cv.width=cv.height=S;const g=cv.getContext('2d'),r=rng(hash(kind+c));
+  if(kind==='slate'){
+    g.fillStyle=c;g.fillRect(0,0,S,S);
+    for(let y=0;y<4;y++){g.fillStyle='rgba(0,0,0,0.25)';g.fillRect(0,y*u/2,S,2);
+      for(let x=-1;x<8;x++){const px=x*u/4+(y%2)*u/8;g.fillStyle='rgba(255,255,255,'+(r()*0.07)+')';g.fillRect(px,y*u/2+2,u/4-1,u/2-2);g.fillStyle='rgba(0,0,0,0.16)';g.fillRect(px,y*u/2,1,u/2);}}
+  }else if(kind==='scallop'){
+    gingerFill(g,S,S,c,r);g.strokeStyle=ICE;g.lineWidth=5;g.lineCap='round';
+    for(let y=0;y<4;y++)for(let x=-1;x<5;x++){g.beginPath();g.arc(x*u/2+(y%2)*u/4+u/4,y*u/2+4,u/4-2,0,Math.PI,false);g.stroke();}
+  }else if(kind==='snow'){
+    g.fillStyle='#f5f7fc';g.fillRect(0,0,S,S);for(let i=0;i<26;i++){g.fillStyle='rgba(185,200,228,0.22)';g.beginPath();g.arc(r()*S,r()*S,8+r()*22,0,6.2832);g.fill();}
+  }else if(kind==='nonstop'){
+    g.fillStyle=ICE;g.fillRect(0,0,S,S);
+    for(let y=0;y<4;y++)for(let x=0;x<4;x++){const cx=x*u/2+(y%2)*u/4+u/8,cy=y*u/2+u/4;for(const ox of[0,S,-S]){g.fillStyle=CANDY[(x*3+y*5)%CANDY.length];g.beginPath();g.arc(cx+ox,cy,u*0.14,0,6.2832);g.fill();g.fillStyle='rgba(255,255,255,0.45)';g.beginPath();g.arc(cx+ox-4,cy-5,u*0.045,0,6.2832);g.fill();}}
+  }else if(kind==='lakris'){
+    g.fillStyle='#1f1c1d';g.fillRect(0,0,S,S);g.strokeStyle='#463f42';g.lineWidth=5;
+    for(let y=0;y<2;y++)for(let x=0;x<2;x++){const cx=x*u+u/2,cy=y*u+u/2;g.beginPath();for(let a=0;a<17;a+=0.2){const rad=3+a*2.9;g.lineTo(cx+Math.cos(a)*rad,cy+Math.sin(a)*rad);}g.stroke();}
+    [['#f06aa8',20,18],['#f4d03f',148,112],['#ffffff',84,196],['#f06aa8',212,236]].forEach(([cc,x,y])=>{g.fillStyle=cc;rr(g,x-13,y-13,26,26,5);g.fill();g.fillStyle='#1f1c1d';g.fillRect(x-13,y-4,26,8);});
+  }else if(kind==='skum'){
+    g.fillStyle='#f6b9cd';g.fillRect(0,0,S,S);
+    for(let y=0;y<4;y++)for(let x=0;x<4;x++){g.fillStyle=(x+y)%2?'#ffffff':'#ffd9e6';rr(g,x*u/2+5,y*u/2+5,u/2-10,u/2-10,14);g.fill();g.fillStyle='rgba(255,255,255,0.5)';g.beginPath();g.arc(x*u/2+20,y*u/2+18,5,0,6.2832);g.fill();}
+  }else{ /* hvit sjokolade */
+    g.fillStyle='#fbf1da';g.fillRect(0,0,S,S);
+    for(let y=0;y<4;y++)for(let x=-1;x<5;x++){const cx=x*u/2+(y%2)*u/4+u/4,cy=y*u/2+u/4;g.fillStyle='#fffaf0';g.strokeStyle='rgba(190,160,100,0.45)';g.lineWidth=2;g.beginPath();g.arc(cx,cy,u*0.2,0,6.2832);g.fill();g.stroke();}
+    for(let i=0;i<22;i++){g.fillStyle=i%3?'#c9d3dd':'#7fb5e6';g.beginPath();g.arc(10+r()*(S-20),10+r()*(S-20),3.5,0,6.2832);g.fill();}
+  }
+  return cv;
+}
+
+/* ───────────── Bakkeplate (kart sett ovenfra, nord opp) ───────────── */
+const GND={x0:-10,z0:-10,w:60,d:66,k:16};
+function drawGround(T,ports){
+  const c=T.ground,k=GND.k,cv=document.createElement('canvas');cv.width=GND.w*k;cv.height=GND.d*k;const g=cv.getContext('2d');
+  const R=(x,z,w,d,col)=>{g.fillStyle=col;g.fillRect((x-GND.x0)*k,(z-GND.z0)*k,w*k,d*k);};
+  R(-10,-10,60,66,c.base);
+  R(-10,-8.5,60,6,c.road);R(-8.5,-10,6,66,c.road);R(42.5,-10,6,66,c.road);
+  R(-2.5,-2.5,45,2.5,c.walk);R(-2.5,-2.5,2.5,58.5,c.walk);R(40,-2.5,2.5,58.5,c.walk);
+  R(11,11,17.5,45,c.yard);
+  for(const p of ports||[])R(p.x0,p.zp-p.gw/2,p.x1-p.x0,p.gw,c.walk);
+  g.strokeStyle=c.muted;g.lineWidth=2;g.setLineDash([10,8]);g.strokeRect((0-GND.x0)*k,(46.3-GND.z0)*k,12*k,9*k);g.strokeRect((28.5-GND.x0)*k,(44.8-GND.z0)*k,11.5*k,10.5*k);g.setLineDash([]);
+  g.fillStyle=c.muted;g.font='600 17px system-ui,Segoe UI,sans-serif';g.textAlign='center';g.textBaseline='middle';
+  g.fillText('nabo: Steenstrups gate 3',(6-GND.x0)*k,(50.8-GND.z0)*k);g.fillText('nabo: Markveien 31',(34.2-GND.x0)*k,(50-GND.z0)*k);
+  g.fillStyle=c.text;g.font='700 34px system-ui,Segoe UI,sans-serif';if('letterSpacing' in g)g.letterSpacing='6px';
+  /* gatenavnene leses utenfra, med «opp» inn mot gårdene */
+  g.save();g.translate((20-GND.x0)*k,(-5.5-GND.z0)*k);g.rotate(Math.PI);g.fillText('HELGESENS GATE',0,0);g.restore();
+  g.save();g.translate((-5.5-GND.x0)*k,(23-GND.z0)*k);g.rotate(Math.PI/2);g.fillText('STEENSTRUPS GATE',0,0);g.restore();
+  g.save();g.translate((45.5-GND.x0)*k,(23-GND.z0)*k);g.rotate(-Math.PI/2);g.fillText('MARKVEIEN',0,0);g.restore();
+  if('letterSpacing' in g)g.letterSpacing='0px';
+  const nx=(46-GND.x0)*k,nz=(51-GND.z0)*k;g.strokeStyle=c.text;g.fillStyle=c.text;g.lineWidth=4;g.beginPath();g.moveTo(nx,nz+26);g.lineTo(nx,nz-22);g.stroke();
+  g.beginPath();g.moveTo(nx,nz-36);g.lineTo(nx-11,nz-14);g.lineTo(nx+11,nz-14);g.closePath();g.fill();g.font='700 22px system-ui,sans-serif';g.fillText('N',nx,nz+44);
+  return cv;
+}
+
+/* ───────────── 3D ───────────── */
+function start(){
+  const THREE=window.THREE;
+  if(THREE.ColorManagement){if('legacyMode' in THREE.ColorManagement)THREE.ColorManagement.legacyMode=false;else THREE.ColorManagement.enabled=true;}
+  const stage=document.getElementById('stage'),canvas=document.getElementById('c');
+  let renderer;
+  try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});}
+  catch(err){const el=document.getElementById('err');el.textContent='Nettleseren støtter ikke WebGL, så 3D-skissen kan ikke vises her.';el.hidden=false;return;}
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(32,1,1,900);
+  const hemi=new THREE.HemisphereLight(0xffffff,0x998877,0.7);scene.add(hemi);
+  const sun=new THREE.DirectionalLight(0xffffff,0.8);sun.position.set(42,68,-48);sun.castShadow=true;
+  sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-52,right:52,top:52,bottom:-52,near:10,far:240});sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.05;scene.add(sun);
+  const maxAniso=renderer.capabilities.getMaxAnisotropy();
+  const tex=(cv,rep)=>{const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=Math.min(8,maxAniso);if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);}return t;};
+  const lam=o=>new THREE.MeshLambertMaterial(o);
+  let model=null,labels=[],snow=null,T=THEMES.real;
+
+  function mesh(G,geo,mat,cast=true){const m=new THREE.Mesh(geo,mat);m.castShadow=cast;m.receiveShadow=true;G.add(m);return m;}
+  function solid(G,pts,h,mat){
+    const sh=new THREE.Shape();pts.forEach((p,i)=>i?sh.lineTo(p[0],-p[1]):sh.moveTo(p[0],-p[1]));
+    const geo=new THREE.ExtrudeGeometry(sh,{depth:h,bevelEnabled:false});geo.rotateX(-Math.PI/2);return mesh(G,geo,mat);
+  }
+  function facade(G,p0,p1,h,spec){
+    const w=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),dx=(p1[0]-p0[0])/w,dz=(p1[1]-p0[1])/w;spec.w=w;spec.h=h;
+    const d=drawFacade(spec,T),mat=lam({map:tex(d.cv),polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+    if(d.ev){mat.emissive=new THREE.Color(0xffffff);mat.emissiveMap=tex(d.ev);mat.emissiveIntensity=T.glow;}
+    if(d.holes){mat.alphaTest=0.5;mat.side=THREE.DoubleSide;}
+    const m=mesh(G,new THREE.PlaneGeometry(w,h),mat,false);
+    m.rotation.y=Math.atan2(-dz,dx);m.position.set((p0[0]+p1[0])/2-dz*0.05,h/2,(p0[1]+p1[1])/2+dx*0.05);
+  }
+  function strip(G,p0,p1,yc,hh,th,out,mat,ext=0){
+    const w=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),dx=(p1[0]-p0[0])/w,dz=(p1[1]-p0[1])/w,o=out-th/2;
+    const m=mesh(G,new THREE.BoxGeometry(w+2*ext,hh,th),mat);m.rotation.y=Math.atan2(-dz,dx);
+    m.position.set((p0[0]+p1[0])/2-dz*o,yc,(p0[1]+p1[1])/2+dx*o);
+  }
+  function spec(b,key,kind){
+    const f=b.fac[key]||{},eave=T.uniform||b.eave;let axes=f.axes||0,ground=f.ground?f.ground.slice():null,pil=f.pilasters?f.pilasters.slice():null;
+    if(T.simplify&&axes>1){
+      const n2=Math.max(2,Math.round(axes/2)),pr=['p','g','A','d','sd','s','w'];
+      if(ground){const g2=[];for(let i=0;i<n2;i++){const a=ground[Math.min(axes-1,2*i)],c=ground[Math.min(axes-1,2*i+1)];g2.push(pr.indexOf(a)<=pr.indexOf(c)?a:c);}ground=g2;}
+      if(pil)pil=pil.map(k=>Math.round(k*n2/axes));axes=n2;
+    }
+    let yardDoor=kind==='yard'?Math.floor(axes/2):-1;
+    /* portrom: bakgårdsfasaden speiler gatefasadens akser, så åpningene ligger rett overfor hverandre */
+    if(b.port&&key==='y'){const s=spec(b,'s','street');axes=s.axes;ground=new Array(axes).fill('w');ground[axes-1-s.ground.indexOf('p')]='p';yardDoor=-1;}
+    const floors=scaleFloors(b.floors,eave),P=b.port;
+    /* portåpningen: virkelig bredde (litt større i det forenklede forslaget), høyde som andel av 1. etasje */
+    const port=P?{kind:P.kind,nr:P.nr,lamp:P.lamp,gw:P.w*(T.simplify?1.35:1),top:PLINTH+floors[0]*P.hf}:null;
+    return{id:b.id+key,kind,plinth:PLINTH,floors,axes,ground,pilasters:pil,orn:kind==='street'?b.orn:{},col:T.b[b.id],yardDoor,text:b.endText,port};
+  }
+  function portOf(b){
+    if(!b.port)return null;
+    const s=spec(b,'s','street'),w=b.z1-b.z0,m=Math.min(0.5,w*0.04),pitch=(w-2*m)/s.axes,u=m+(s.ground.indexOf('p')+0.5)*pitch;
+    return Object.assign({zp:b.street==='W'?b.z0+u:b.z1-u,x0:b.x0,x1:b.x1},s.port);
+  }
+  const axisPts=(p0,p1,axes)=>{const w=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),m=Math.min(0.5,w*0.04),pt=(w-2*m)/axes,out=[];for(let i=0;i<axes;i++){const t=(m+(i+0.5)*pt)/w;out.push([p0[0]+(p1[0]-p0[0])*t,p0[1]+(p1[1]-p0[1])*t]);}return out;};
+
+  /* takprofil: [s, høyde], s = 0 ved gatefasaden, 1 ved bakgårdsfasaden */
+  function profile(b,eave,D){
+    if(b.mansard&&!T.simplify){const i=1.0/D;return[[0,eave],[i,eave+2.5],[0.5,eave+3.3],[1-i,eave+2.5],[1,eave]];}
+    const o=0.38/D,rise=b.rise,base=eave+0.18;return[[-o,base-rise*2*o],[0.5,base+rise],[1+o,base-rise*2*o]];
+  }
+  const slopeV=(prof,D)=>{const c=[0];for(let i=1;i<prof.length;i++)c.push(c[i-1]+Math.hypot((prof[i][0]-prof[i-1][0])*D,prof[i][1]-prof[i-1][1]));const t=c[c.length-1];return c.map(v=>Math.min(v,t-v));};
+  function clipProf(prof){const out=[];const at=s=>{for(let i=1;i<prof.length;i++)if(s<=prof[i][0]){const a=prof[i-1],c=prof[i],t=(s-a[0])/(c[0]-a[0]);return a[1]+(c[1]-a[1])*t;}return prof[prof.length-1][1];};
+    out.push([0,at(0)]);prof.forEach(p=>{if(p[0]>0&&p[0]<1)out.push(p);});out.push([1,at(1)]);return out;}
+  function geoFrom(pos,uv){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));if(uv)g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;}
+  function quad(pos,uv,a,b,c,d,ua,ub,uc,ud){pos.push(...a,...b,...c,...a,...c,...d);if(uv)uv.push(...ua,...ub,...uc,...ua,...uc,...ud);}
+  function roofMat(b){const c=T.b[b.id],kind=c.roofKind||T.roof;return lam({map:tex(drawRoof(kind,c.roof),c.roofKind?0.22:0.5),side:THREE.DoubleSide});}
+  const iceMat=()=>lam({color:T.dark?'#eef2fb':ICE});
+
+  function roofL(G,b,c,eave,wallMat){
+    const{La,Da,Lb,Db}=b,prof=profile(b,eave,Da),v=slopeV(prof,Da),pos=[],uv=[];
+    const cc=s=>c*Math.max(0,1-2*s),Na=s=>[s*Db+cc(s),s*Da],Nb=s=>[s*Db,s*Da+cc(s)];
+    for(let i=1;i<prof.length;i++){
+      const[s0,h0]=prof[i-1],[s1,h1]=prof[i],v0=v[i-1],v1=v[i],a0=Na(s0),a1=Na(s1),b0=Nb(s0),b1=Nb(s1);
+      quad(pos,uv,[a0[0],h0,a0[1]],[La,h0,s0*Da],[La,h1,s1*Da],[a1[0],h1,a1[1]],[a0[0],v0],[La,v0],[La,v1],[a1[0],v1]);
+      if(cc(s0)>0||cc(s1)>0)quad(pos,uv,[b0[0],h0,b0[1]],[a0[0],h0,a0[1]],[a1[0],h1,a1[1]],[b1[0],h1,b1[1]],[0,v0],[cc(s0)*1.414,v0],[cc(s1)*1.414,v1],[0,v1]);
+      quad(pos,uv,[b0[0],h0,b0[1]],[b1[0],h1,b1[1]],[s1*Db,h1,Lb],[s0*Db,h0,Lb],[b0[1],v0],[b1[1],v1],[Lb,v1],[Lb,v0]);
+    }
+    mesh(G,geoFrom(pos,uv),roofMat(b));
+    const cp=clipProf(prof),gp=[],base=eave-0.3;
+    for(let i=1;i<cp.length;i++){const[s0,h0]=cp[i-1],[s1,h1]=cp[i];
+      quad(gp,null,[La,base,s0*Da],[La,base,s1*Da],[La,h1,s1*Da],[La,h0,s0*Da]);
+      quad(gp,null,[s0*Db,base,Lb],[s1*Db,base,Lb],[s1*Db,h1,Lb],[s0*Db,h0,Lb]);}
+    const wm=wallMat.clone();wm.side=THREE.DoubleSide;mesh(G,geoFrom(gp),wm);
+    const ridge=prof[Math.floor(prof.length/2)][1];
+    if(T.icing){const im=iceMat();strip(G,[Db/2,Da/2],[La,Da/2],ridge+0.05,0.4,0.7,0.35,im);strip(G,[Db/2,Da/2],[Db/2,Lb],ridge+0.05,0.4,0.7,0.35,im);}
+    return ridge;
+  }
+  function roofI(G,b,eave,wallMat){
+    const D=b.x1-b.x0,prof=profile(b,eave,D),v=slopeV(prof,D),pos=[],uv=[],xs=s=>b.street==='W'?b.x0+s*D:b.x1-s*D;
+    for(let i=1;i<prof.length;i++){const[s0,h0]=prof[i-1],[s1,h1]=prof[i];
+      quad(pos,uv,[xs(s0),h0,b.z0],[xs(s0),h0,b.z1],[xs(s1),h1,b.z1],[xs(s1),h1,b.z0],[b.z0,v[i-1]],[b.z1,v[i-1]],[b.z1,v[i]],[b.z0,v[i]]);}
+    mesh(G,geoFrom(pos,uv),roofMat(b));
+    const cp=clipProf(prof),gp=[],base=eave-0.3;
+    for(let i=1;i<cp.length;i++){const[s0,h0]=cp[i-1],[s1,h1]=cp[i];for(const z of[b.z0,b.z1])quad(gp,null,[xs(s0),base,z],[xs(s1),base,z],[xs(s1),h1,z],[xs(s0),h0,z]);}
+    const wm=wallMat.clone();wm.side=THREE.DoubleSide;mesh(G,geoFrom(gp),wm);
+    const ridge=prof[Math.floor(prof.length/2)][1],xm=(b.x0+b.x1)/2;
+    if(T.icing)strip(G,[xm,b.z0],[xm,b.z1],ridge+0.05,0.4,0.7,0.35,iceMat());
+    return ridge;
+  }
+  function chimney(G,x,z,y){
+    const piped=T.mode==='piped';
+    const m=mesh(G,new THREE.BoxGeometry(0.9,2.0,1.3),lam({color:piped?GBD:'#9a5b45'}));m.position.set(x,y+0.5,z);
+    const c=mesh(G,new THREE.BoxGeometry(1.15,0.22,1.55),lam({color:piped?(T.dark?'#eef2fb':ICE):'#3a3a3c'}));c.position.set(x,y+1.6,z);
+  }
+  function dormer(G,p,n,y,col){
+    const w=1.15,hs=0.95,dep=1.5,sh=new THREE.Shape();sh.moveTo(-w/2,0);sh.lineTo(w/2,0);sh.lineTo(w/2,hs);sh.absarc(0,hs,w/2,0,Math.PI,false);sh.lineTo(-w/2,0);
+    const D=new THREE.Group();D.position.set(p[0]-n[0]*0.28,y,p[1]-n[1]*0.28);D.rotation.y=Math.atan2(n[0],n[1]);G.add(D);
+    const body=new THREE.ExtrudeGeometry(sh,{depth:dep,bevelEnabled:false});body.translate(0,0,-dep);
+    mesh(D,body,lam({color:T.mode==='piped'?GBD:col.roof}));
+    const fr=mesh(D,new THREE.ShapeGeometry(sh),lam({color:col.trim}),false);fr.position.z=0.02;
+    const gm=T.glow?new THREE.MeshBasicMaterial({color:'#ffc766'}):lam({color:T.mode==='piped'?col.pane:'#3d4a55'});
+    const gl=mesh(D,new THREE.ShapeGeometry(sh),gm,false);gl.scale.set(0.68,0.74,1);gl.position.set(0,0.2,0.04);
+  }
+
+  function buildL(b){
+    const G=new THREE.Group();G.position.set(b.pos[0],0,b.pos[1]);G.rotation.y=b.rot;model.add(G);
+    const c=T.chamfer?CH:0,{La,Da,Lb,Db}=b,col=T.b[b.id],eave=T.uniform||b.eave,wm=lam({color:col.up});
+    const pts=c?[[c,0],[La,0],[La,Da],[Db,Da],[Db,Lb],[0,Lb],[0,c]]:[[0,0],[La,0],[La,Da],[Db,Da],[Db,Lb],[0,Lb]];
+    solid(G,pts,eave,wm);
+    const fa=[[La,0],[c,0]],fc=[[c,0],[0,c]],fb=[[0,c],[0,Lb]];
+    facade(G,fa[0],fa[1],eave,spec(b,'a','street'));
+    if(c)facade(G,fc[0],fc[1],eave,spec(b,'ch','street'));
+    facade(G,fb[0],fb[1],eave,spec(b,'b','street'));
+    facade(G,[Db,Lb],[Db,Da],eave,spec(b,'yb','yard'));
+    facade(G,[Db,Da],[La,Da],eave,spec(b,'ya','yard'));
+    const cm=T.icing?iceMat():lam({color:col.trim}),hh=T.icing?0.5:0.4,th=T.icing?0.85:0.7,out=T.icing?0.42:0.3;
+    strip(G,fa[0],fa[1],eave-0.2,hh,th,out,cm,0.12);if(c)strip(G,fc[0],fc[1],eave-0.2,hh,th,out,cm,0.3);strip(G,fb[0],fb[1],eave-0.2,hh,th,out,cm,0.12);
+    const ridge=roofL(G,b,c,eave,wm);
+    if(b.mansard&&!T.simplify){
+      const y=eave+0.45;
+      axisPts(fa[0],fa[1],b.fac.a.axes).forEach((p,i,a)=>{if(i>0&&i<a.length-1)dormer(G,p,[0,-1],y,col);});
+      axisPts(fb[0],fb[1],b.fac.b.axes).forEach((p,i,a)=>{if(i>0&&i<a.length-1)dormer(G,p,[-1,0],y,col);});
+      if(c)dormer(G,[c/2,c/2],[-0.7071,-0.7071],y,col);
+    }
+    [[La*0.45,Da/2],[La*0.85,Da/2],[Db/2,Lb*0.5],[Db/2,Lb*0.86]].forEach(p=>chimney(G,p[0],p[1],ridge-0.5));
+  }
+  /* ── Portene, bygd etter Street View ──
+     Steenstrups gate 5: rød tofløyet dør med glass og høyt overlys. Markveien 29: svart smijernsport under et mørkt overfelt.
+     Begge står litt inne i åpningen, og fløyene er slått opp innover så man ser tvers gjennom portrommet. */
+  function doorTex(w,h,col,part){
+    const k=72,W=Math.round(w*k),H=Math.round(h*k),cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d'),piped=T.mode==='piped',leaf=part==='leaf';
+    let ev=null,e=null;if(T.glow){ev=document.createElement('canvas');ev.width=W;ev.height=H;e=ev.getContext('2d');e.fillStyle='#000';e.fillRect(0,0,W,H);}
+    g.fillStyle=leaf||piped?col.door:col.frame;g.fillRect(0,0,W,H);
+    const pane=(x,y,pw,ph)=>{   /* x, y regnet fra øvre venstre hjørne, i meter */
+      let f;if(piped)f=T.glow?'#ffcf70':col.pane;else{f=g.createLinearGradient(0,y*k,0,(y+ph)*k);f.addColorStop(0,leaf?'#d2d8d4':'#8f9ca2');f.addColorStop(1,leaf?'#a7b1ad':'#56636b');}
+      g.fillStyle=f;g.fillRect(x*k,y*k,pw*k,ph*k);
+      if(e){e.fillStyle='#ffc766';e.fillRect(x*k,y*k,pw*k,ph*k);}
+      if(piped){g.strokeStyle=ICE;g.lineWidth=0.06*k;g.lineJoin='round';g.strokeRect(x*k,y*k,pw*k,ph*k);}
+      else{g.strokeStyle='rgba(0,0,0,0.3)';g.lineWidth=0.02*k;g.strokeRect(x*k,y*k,pw*k,ph*k);}
+    };
+    if(leaf){
+      const mg=0.1,gh=h*0.66,py=gh+2*mg,ph=h-gh-3.4*mg;pane(mg,mg,w-2*mg,gh);
+      g.fillStyle='rgba(0,0,0,0.2)';g.fillRect(mg*k,py*k,(w-2*mg)*k,ph*k);
+      if(piped){g.strokeStyle=ICE;g.lineWidth=0.05*k;g.strokeRect(mg*k,py*k,(w-2*mg)*k,ph*k);}
+      g.fillStyle=piped?ICE:'#2a2623';g.fillRect((w-0.075)*k,h*0.5*k,0.04*k,0.32*k);   /* håndtak ved den frie kanten */
+    }else{
+      const mg=0.08,pw=(w-4*mg)/3;for(let i=0;i<3;i++)pane(mg+i*(pw+mg),mg,pw,h-2*mg);
+    }
+    return{cv,ev};
+  }
+  function gate(G,b,pt,col){
+    const Wst=b.street==='W',dir=Wst?1:-1,xf=Wst?b.x0:b.x1,xd=xf+dir*0.4,piped=T.mode==='piped',{zp,gw,top}=pt,open=1.2,lw=gw/2;
+    /* hengsel i karmen; fløyen peker langs lokal +X og er slått «open» radianer innover i portrommet */
+    const hinge=side=>{const H=new THREE.Group();H.position.set(xd,0,zp+side*gw/2);H.rotation.y=Math.atan2(side*Math.cos(open),dir*Math.sin(open));G.add(H);return H;};
+    const board=(P,w,h,d)=>{const mat=lam({map:tex(d.cv),side:THREE.DoubleSide});if(d.ev){mat.emissive=new THREE.Color(0xffffff);mat.emissiveMap=tex(d.ev);mat.emissiveIntensity=T.glow;}return mesh(P,new THREE.PlaneGeometry(w,h),mat);};
+    const box=(P,w,h,d,x,y,z,mat)=>{const m=mesh(P,new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);return m;};
+    if(pt.kind==='door'){
+      const th=Math.min(1.15,top*0.3),lh=top-th;
+      const tr=board(G,gw,th,doorTex(gw,th,col,'transom'));tr.position.set(xd,top-th/2,zp);tr.rotation.y=-dir*Math.PI/2;
+      box(G,0.1,0.09,gw,xd,lh,zp,lam({color:piped?ICE:col.frame}));
+      for(const side of[-1,1]){const m=board(hinge(side),lw,lh,doorTex(lw,lh,col,'leaf'));m.position.set(lw/2,lh/2,0);}
+    }else{
+      const im=lam({color:T.candy?'#231f20':piped?'#3a2317':'#1c1d1f'}),th=Math.min(0.62,top*0.18),lh=top-th,ph=th-0.14;
+      /* fast overfelt: mørk plate med fire speil over en kraftig bjelke */
+      box(G,0.08,ph,gw,xd,top-ph/2,zp,lam({color:piped?'#5a3218':'#35332f'}));
+      for(let i=0;i<4;i++)box(G,0.03,ph-0.2,gw/4-0.16,xd-dir*0.05,top-ph/2,zp+(i-1.5)*gw/4,lam({color:piped?ICE:'#6a6762'}));
+      box(G,0.16,0.14,gw,xd,lh+0.07,zp,im);
+      /* to fløyer av stående jern med tre tverrbånd og låskasse */
+      for(const side of[-1,1]){
+        const H=hinge(side),n=Math.max(4,Math.round(lw/0.15)),bh=lh-0.1;
+        for(let i=0;i<=n;i++)box(H,0.045,bh,0.045,0.03+i*(lw-0.06)/n,0.06+bh/2,0,im);
+        for(const y of[0.14,lh*0.48,lh-0.1])box(H,lw,0.07,0.06,lw/2,y,0,im);
+        box(H,0.13,0.24,0.09,lw-0.1,lh*0.48,0,im);
+      }
+    }
+    if(pt.lamp){
+      /* kuppellampe til høyre for porten, sett fra gata */
+      const lz=zp+(Wst?1:-1)*(gw/2+0.24),ly=top*0.82;
+      box(G,0.2,0.05,0.05,xf-dir*0.1,ly,lz,lam({color:'#2a2a2a'}));
+      const lm=new THREE.Mesh(new THREE.SphereGeometry(0.16,14,10),T.glow?new THREE.MeshBasicMaterial({color:'#ffe2a0'}):lam({color:'#f6f4ea'}));lm.position.set(xf-dir*0.24,ly,lz);G.add(lm);
+      if(T.glow){const pl=new THREE.PointLight(0xffc878,0.9,12,2);pl.position.set(xf-dir*0.6,ly,lz);G.add(pl);}
+    }
+  }
+  function buildI(b){
+    const G=model,col=T.b[b.id],eave=T.uniform||b.eave,wm=lam({color:col.up}),{x0,x1,z0,z1}=b;
+    const pt=portOf(b);
+    if(pt){
+      /* gjennomgående portrom: to bygningskropper + overligger over åpningen */
+      solid(G,[[x0,z0],[x1,z0],[x1,pt.zp-pt.gw/2],[x0,pt.zp-pt.gw/2]],eave,wm);
+      solid(G,[[x0,pt.zp+pt.gw/2],[x1,pt.zp+pt.gw/2],[x1,z1],[x0,z1]],eave,wm);
+      const lin=mesh(G,new THREE.BoxGeometry(x1-x0,eave-pt.top,pt.gw),wm);lin.position.set((x0+x1)/2,(pt.top+eave)/2,pt.zp);
+      gate(G,b,pt,col);
+    }else solid(G,[[x0,z0],[x1,z0],[x1,z1],[x0,z1]],eave,wm);
+    const st=b.street==='W'?[[x0,z0],[x0,z1]]:[[x1,z1],[x1,z0]],yd=b.street==='W'?[[x1,z1],[x1,z0]]:[[x0,z0],[x0,z1]];
+    facade(G,st[0],st[1],eave,spec(b,'s','street'));
+    facade(G,yd[0],yd[1],eave,spec(b,'y','yard'));
+    facade(G,[x0,z1],[x1,z1],eave,spec(b,'e','end'));
+    const cm=T.icing?iceMat():lam({color:col.trim}),hh=T.icing?0.5:0.4,th=T.icing?0.85:0.7,out=T.icing?0.42:0.3;
+    strip(G,st[0],st[1],eave-0.2,hh,th,out,cm);
+    const ridge=roofI(G,b,eave,wm),xm=(x0+x1)/2;
+    [0.28,0.72].forEach(t=>chimney(G,xm,z0+(z1-z0)*t,ridge-0.5));
+  }
+
+  function yardStuff(){
+    const piped=T.mode==='piped';
+    /* sykkelbod / garasje i bakgården */
+    const sh=mesh(model,new THREE.BoxGeometry(3.4,2.4,6.1),lam({color:piped?GB:'#6a584b'}));sh.position.set(18.1,1.2,19.3);
+    const sr=mesh(model,new THREE.BoxGeometry(3.9,0.3,6.6),lam({color:piped?(T.dark?'#eef2fb':ICE):'#3c3d40'}));sr.position.set(18.1,2.55,19.3);
+    /* juletre */
+    const G=new THREE.Group();G.position.set(20.2,0,32);model.add(G);
+    const tr=mesh(G,new THREE.CylinderGeometry(0.3,0.36,1.2,8),lam({color:'#6b4226'}));tr.position.y=0.6;
+    const green=lam({color:piped?'#2f8a4c':'#2e6b45'});
+    [[2.6,3.2,2.6],[2.0,2.8,4.6],[1.4,2.4,6.4]].forEach(a=>{const m=mesh(G,new THREE.ConeGeometry(a[0],a[1],14),green);m.position.y=a[2];});
+    const star=mesh(G,new THREE.OctahedronGeometry(0.5),new THREE.MeshBasicMaterial({color:'#ffd23f'}),false);star.position.y=8.0;
+    if(piped){
+      for(let i=0;i<38;i++){const yy=1.5+i*0.155,rad=Math.max(0.2,2.55*(1-(yy-1)/6.9)),a=i*0.95;
+        const s=new THREE.Mesh(new THREE.SphereGeometry(0.16,8,6),new THREE.MeshBasicMaterial({color:T.glow?(i%4?'#ffd98a':'#ff7a59'):CANDY[i%CANDY.length]}));s.position.set(Math.cos(a)*rad,yy,Math.sin(a)*rad);G.add(s);}
+      if(T.glow){const pl=new THREE.PointLight(0xffc878,1.5,46,2);pl.position.set(20.2,5,32);model.add(pl);}
+    }
+    const ex=T.extras||[];
+    if(ex.includes('snowman')){
+      const S=new THREE.Group();S.position.set(24.5,0,39);model.add(S);const wmat=lam({color:'#fbfcff'});
+      [[0.95,0.9],[0.68,2.2],[0.46,3.1]].forEach(a=>{const m=mesh(S,new THREE.SphereGeometry(a[0],16,12),wmat);m.position.y=a[1];});
+      const nose=mesh(S,new THREE.ConeGeometry(0.1,0.5,8),lam({color:'#ff8a1f'}),false);nose.rotation.x=Math.PI/2;nose.position.set(0,3.12,0.62);
+    }
+    if(ex.includes('lollipops')){
+      [[4,-1.4],[13,-1.4],[27,-1.4],[36,-1.4],[41.4,8],[41.4,19],[41.4,30],[41.4,41],[-1.4,8],[-1.4,19],[-1.4,30],[-1.4,41]].forEach((p,i)=>{
+        const st=mesh(model,new THREE.CylinderGeometry(0.09,0.09,3.4,6),lam({color:'#ffffff'}));st.position.set(p[0],1.7,p[1]);
+        const d=mesh(model,new THREE.CylinderGeometry(1.0,1.0,0.3,22),lam({color:CANDY[i%CANDY.length]}));d.position.set(p[0],4.0,p[1]);
+        if(p[1]<0)d.rotation.x=Math.PI/2;else d.rotation.z=Math.PI/2;
+        const d2=mesh(model,new THREE.CylinderGeometry(0.55,0.55,0.34,18),lam({color:'#ffffff'}),false);d2.position.copy(d.position);d2.rotation.copy(d.rotation);
+      });
+    }
+  }
+  function label(text,x,y,z){
+    const cv=document.createElement('canvas'),g=cv.getContext('2d'),fs=44,font='600 '+fs+'px system-ui,Segoe UI,sans-serif';g.font=font;
+    cv.width=Math.ceil(g.measureText(text).width)+52;cv.height=fs+34;g.font=font;
+    g.fillStyle='rgba(255,250,242,0.95)';rr(g,2,2,cv.width-4,cv.height-4,20);g.fill();g.strokeStyle='rgba(59,42,30,0.55)';g.lineWidth=3;g.stroke();
+    g.fillStyle='#3b2a1e';g.textAlign='center';g.textBaseline='middle';g.fillText(text,cv.width/2,cv.height/2+2);
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex(cv),depthTest:false,transparent:true,sizeAttenuation:false}));s.scale.set(0.021*cv.width/cv.height,0.021,1);s.position.set(x,y,z);s.renderOrder=10;return s;
+  }
+  function dispose(o){o.traverse(n=>{if(n.geometry)n.geometry.dispose();const ms=n.material?(Array.isArray(n.material)?n.material:[n.material]):[];ms.forEach(m=>{if(m.map)m.map.dispose();if(m.emissiveMap)m.emissiveMap.dispose();m.dispose();});});}
+
+  function build(key){
+    T=THEMES[key];
+    if(model){scene.remove(model);dispose(model);}
+    if(snow){scene.remove(snow);snow.geometry.dispose();snow.material.dispose();snow=null;}
+    model=new THREE.Group();model.position.set(-20,0,-23);scene.add(model);
+    stage.style.background=T.sky;stage.classList.toggle('dark',!!T.dark);
+    hemi.color.set(T.hemi[0]);hemi.groundColor.set(T.hemi[1]);hemi.intensity=T.hemi[2];sun.color.set(T.sun[0]);sun.intensity=T.sun[1];
+    /* bakkeplate */
+    const side=lam({color:T.mode==='piped'?'#e9dfd0':'#a9a39a'}),top=lam({map:tex(drawGround(T,Object.values(BLD).map(portOf).filter(Boolean)))});
+    const board=new THREE.Mesh(new THREE.BoxGeometry(GND.w,0.8,GND.d),[side,side,top,side,side,side]);board.position.set(GND.x0+GND.w/2,-0.4,GND.z0+GND.d/2);board.receiveShadow=true;model.add(board);
+    for(const b of Object.values(BLD))(b.type==='L'?buildL:buildI)(b);
+    yardStuff();
+    labels=Object.values(BLD).map(b=>{const s=label(b.adr,b.lab[0],(T.uniform||b.eave)+6,b.lab[1]);model.add(s);return s;});
+    labels.forEach(s=>s.visible=document.getElementById('lbl').checked);
+    if(T.snowfall){
+      const n=700,p=new Float32Array(n*3);for(let i=0;i<n;i++){p[i*3]=(Math.random()-0.5)*90;p[i*3+1]=Math.random()*50;p[i*3+2]=(Math.random()-0.5)*96;}
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
+      snow=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.45,transparent:true,opacity:0.85,depthWrite:false}));scene.add(snow);
+    }
+  }
+
+  /* ───── kamera ───── */
+  const VIEWS=[['Hjørnet mot Markveien',{theta:2.45,phi:1.12,r:98}],['Hjørnet mot Steenstrups gate',{theta:-2.45,phi:1.12,r:98}],['Bakgården fra sør',{theta:0.14,phi:0.95,r:98}],['Gateplan',{theta:2.72,phi:1.47,r:80}],['Ovenfra',{theta:0,phi:0.06,r:128}]];
+  const cam={theta:2.45,phi:1.12,r:98,tx:0,ty:6,tz:0},goal=Object.assign({},cam);
+  let autoRot=true;
+  const ptrs=new Map();let pinch=0;
+  const stopAuto=()=>{if(autoRot){autoRot=false;document.getElementById('rot').checked=false;}};
+  canvas.addEventListener('pointerdown',ev=>{canvas.setPointerCapture(ev.pointerId);ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY,b:ev.button,sh:ev.shiftKey});canvas.style.cursor='grabbing';stopAuto();});
+  canvas.addEventListener('pointermove',ev=>{
+    const p=ptrs.get(ev.pointerId);if(!p)return;const dx=ev.clientX-p.x,dy=ev.clientY-p.y;p.x=ev.clientX;p.y=ev.clientY;
+    if(ptrs.size===2){const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch)goal.r=clamp(goal.r*pinch/d,30,260);pinch=d;return;}
+    if(p.b===2||p.sh){const k=goal.r*0.0012,st=Math.sin(goal.theta),ct=Math.cos(goal.theta);goal.tx=clamp(goal.tx+(-ct*dx-st*dy)*k,-40,40);goal.tz=clamp(goal.tz+(st*dx-ct*dy)*k,-40,40);}
+    else{goal.theta-=dx*0.006;goal.phi=clamp(goal.phi-dy*0.005,0.05,1.53);}
+  });
+  const up=ev=>{ptrs.delete(ev.pointerId);pinch=0;if(!ptrs.size)canvas.style.cursor='grab';};
+  canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
+  canvas.addEventListener('contextmenu',ev=>ev.preventDefault());
+  canvas.addEventListener('wheel',ev=>{ev.preventDefault();goal.r=clamp(goal.r*Math.exp(ev.deltaY*0.0012),30,260);stopAuto();},{passive:false});
+  canvas.addEventListener('keydown',ev=>{const k=ev.key;if(k==='ArrowLeft')goal.theta-=0.12;else if(k==='ArrowRight')goal.theta+=0.12;else if(k==='ArrowUp')goal.phi=clamp(goal.phi-0.08,0.05,1.53);else if(k==='ArrowDown')goal.phi=clamp(goal.phi+0.08,0.05,1.53);else if(k==='+'||k==='=')goal.r=clamp(goal.r*0.9,30,260);else if(k==='-')goal.r=clamp(goal.r*1.1,30,260);else return;ev.preventDefault();stopAuto();});
+  function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+  new ResizeObserver(resize).observe(stage);resize();
+
+  let last=performance.now();
+  function frame(now){
+    const dt=Math.min(0.05,(now-last)/1000);last=now;
+    if(autoRot&&!ptrs.size)goal.theta+=dt*0.1;
+    for(const k in cam)cam[k]+=(goal[k]-cam[k])*0.14;
+    const sp=Math.sin(cam.phi),cp=Math.cos(cam.phi);
+    camera.position.set(cam.tx+cam.r*sp*Math.sin(cam.theta),cam.ty+cam.r*cp,cam.tz+cam.r*sp*Math.cos(cam.theta));camera.lookAt(cam.tx,cam.ty,cam.tz);
+    if(snow){const a=snow.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt*(2.2+(i%5)*0.5);if(y<0)y+=50;a.setY(i,y);a.setX(i,a.getX(i)+Math.sin(now*0.0006+i)*dt*0.5);}a.needsUpdate=true;}
+    renderer.render(scene,camera);requestAnimationFrame(frame);
+  }
+
+  /* ───── grensesnitt ───── */
+  const tabs=document.getElementById('tabs'),views=document.getElementById('views'),prop=document.getElementById('prop');
+  function select(key){
+    build(key);const t=THEMES[key];
+    [...tabs.children].forEach(b=>b.setAttribute('aria-selected',b.dataset.key===key));
+    prop.innerHTML='<h3>Forslag '+t.nr+': '+t.name+'</h3><p>'+t.text+'</p><ul>'+t.how.map(h=>'<li>'+h+'</li>').join('')+'</ul><div class="meta"><span class="stars">'+'★'.repeat(t.stars)+'☆'.repeat(5-t.stars)+'</span> '+t.level+'</div>';
+    malLink();
+  }
+  function malLink(){document.getElementById('maler').href='bakemaler.html?v='+(T.simplify?'enkel':'detalj')+'&s='+document.getElementById('scale').value;}
+  Object.values(THEMES).forEach(t=>{const b=document.createElement('button');b.className='tab';b.dataset.key=t.key;b.setAttribute('role','tab');b.innerHTML='<b>'+t.nr+'</b>'+t.name;b.onclick=()=>select(t.key);tabs.appendChild(b);});
+  VIEWS.forEach(v=>{const b=document.createElement('button');b.className='view';b.textContent=v[0];b.onclick=()=>{stopAuto();const d=v[1].theta-goal.theta;goal.theta+=Math.atan2(Math.sin(d),Math.cos(d));goal.phi=v[1].phi;goal.r=v[1].r;goal.tx=0;goal.tz=0;};views.appendChild(b);});
+  document.getElementById('lbl').onchange=ev=>labels.forEach(s=>s.visible=ev.target.checked);
+  document.getElementById('rot').onchange=ev=>{autoRot=ev.target.checked;};
+  document.getElementById('facts').innerHTML=FACTS.map(f=>'<div class="fact"><span class="sw" style="background:'+f[1]+'"></span><div><b>'+f[2]+'</b>'+f[3]+'</div></div>').join('');
+
+  function dims(){
+    const sc=+document.getElementById('scale').value,cm=m=>m*100/sc,A=BLD.A,B=BLD.B,C=BLD.C,D=BLD.D;
+    const rows=[[A.adr,nb(cm(A.La))+' + '+nb(cm(A.Lb)),cm(A.eave),cm(A.Da)],[B.adr,nb(cm(B.Lb))+' + '+nb(cm(B.La)),cm(B.eave),cm(B.Da)],[C.adr,nb(cm(C.z1-C.z0)),cm(C.eave),cm(C.x1-C.x0)],[D.adr,nb(cm(D.z1-D.z0)),cm(D.eave),cm(D.x1-D.x0)]];
+    let wall=0,roof=0;
+    for(const b of[A,B]){wall+=(b.La+b.Lb+(b.La-b.Db)+(b.Lb-b.Da)+b.Da+b.Db)*b.eave;roof+=(b.La*b.Da+(b.Lb-b.Da)*b.Db)*1.2;}
+    for(const b of[C,D]){const L=b.z1-b.z0,Dp=b.x1-b.x0;wall+=(2*L+2*Dp)*b.eave;roof+=L*Dp*1.2;}
+    const area=(wall+roof)*cm(1)*cm(1),sheets=Math.ceil(area*1.25/1200);
+    document.getElementById('dims').innerHTML=
+      '<div class="sum"><span>Grunnflate (hele hesteskoen)</span><b>'+nb(cm(40))+' × '+nb(cm(46))+' cm</b>'+
+      '<span>Bakgård (åpen mot sør)</span><b>'+nb(cm(17))+' × '+nb(cm(34.5))+' cm</b>'+
+      '<span>Høyeste møne</span><b>'+nb(cm(A.eave+A.rise))+' cm</b>'+
+      '<span>Pepperkake i alt</span><b>ca. '+Math.round(area/100)*100+' cm² ≈ '+sheets+' stekebrett</b></div>'+
+      '<table><tr><th>Gård</th><th class="n">Gatefasade</th><th class="n">Vegg­høyde</th><th class="n">Dybde</th></tr>'+
+      rows.map(r=>'<tr><td>'+r[0]+'</td><td class="n">'+r[1]+'</td><td class="n">'+nb(r[2])+'</td><td class="n">'+nb(r[3])+'</td></tr>').join('')+
+      '</table><p class="meta">Alle mål i cm. Markveien 27 får i tillegg et mansardtak på '+nb(cm(3.3))+' cm; de andre saltak med ca. '+nb(cm(2.6))+' cm reisning. Stekebrett regnet som 30 × 40 cm med 25 % svinn.</p>';
+  }
+  document.getElementById('scale').onchange=()=>{dims();malLink();};dims();
+  select('real');requestAnimationFrame(frame);
+  window.__pk={select,goal,stopAuto};
+}
+})();
+</script>
+</body>
+</html>

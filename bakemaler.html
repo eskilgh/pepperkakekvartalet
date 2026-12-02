@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bakemaler – Pepperkakekvartalet</title>
+<style>
+:root{--ink:#3b2a1e;--muted:#7b6757;--line:#e4d5c0;--accent:#b5462f}
+*{box-sizing:border-box}
+body{margin:0;background:#8d8479;font:14px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--ink)}
+#bar{position:sticky;top:0;z-index:5;background:#fffaf2;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:12px 16px;flex-wrap:wrap;align-items:center}
+#bar h1{font-size:16px;margin:0}
+#bar label{display:flex;gap:6px;align-items:center;font-size:13px}
+select,button,a.btn{font:inherit;font-size:13px;padding:5px 10px;border:1px solid #d5c4ac;border-radius:7px;background:#fff;color:var(--ink);text-decoration:none;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+#info{font-size:12.5px;color:var(--muted)}
+#pages{padding:18px 0 40px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.page{width:210mm;height:297mm;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.35);position:relative;overflow:hidden;flex:none}
+.page>svg{display:block;width:210mm;height:297mm}
+.doc{padding:12mm 13mm;font-size:10pt;line-height:1.42;color:#222}
+.doc h2{font-size:17pt;margin:0 0 1mm}
+.doc h3{font-size:11pt;margin:5mm 0 1.5mm;color:var(--accent)}
+.doc .lead{color:#555;margin:0 0 4mm}
+.doc .cols{display:grid;grid-template-columns:112mm 1fr;gap:6mm;align-items:start}
+.doc ol,.doc ul{margin:0;padding-left:5mm}
+.doc li{margin:0 0 1.2mm}
+.doc dl{display:grid;grid-template-columns:auto 1fr;gap:1mm 4mm;margin:0;font-size:9.5pt}
+.doc dt{color:#666}.doc dd{margin:0;font-weight:600}
+.doc table{width:100%;border-collapse:collapse;font-size:8.6pt}
+.doc th,.doc td{text-align:left;padding:.9mm 1.5mm;border-bottom:.2mm solid #ddd}
+.doc th{color:#666;font-weight:600}
+.doc td.n,.doc th.n{text-align:right;white-space:nowrap}
+.doc tr.grp td{background:#f6efe4;font-weight:700;border-bottom:0}
+.doc .foot{position:absolute;left:13mm;right:13mm;bottom:9mm;font-size:8pt;color:#777}
+/* SVG-maler: 1 enhet = 1 mm */
+.cut{fill:#fdf9f2;stroke:#111;stroke-width:.35;stroke-linejoin:round}
+.open{fill:#fff;stroke:#666;stroke-width:.18}
+.hole{fill:#fff;stroke:#111;stroke-width:.35;stroke-linejoin:round}
+.guide{fill:#fff;stroke:#999;stroke-width:.2;stroke-dasharray:1 .8}
+.pipe{fill:none;stroke:#222;stroke-width:.45;stroke-linecap:round}
+.thin{stroke:#666;stroke-width:.14;fill:none}
+.band{stroke:#aaa;stroke-width:.14;stroke-dasharray:1.2 1;fill:none}
+.code{font:700 9px Arial,Helvetica,sans-serif;fill:#b5462f;opacity:.2;text-anchor:middle;dominant-baseline:central}
+.nm{font:2.1px Arial,Helvetica,sans-serif;fill:#555}
+.lbl{font:700 2.8px Arial,Helvetica,sans-serif;fill:#111}
+.dim{font:2.6px Arial,Helvetica,sans-serif;fill:#555}
+.hd{font:700 4.2px Arial,Helvetica,sans-serif;fill:#111}
+.hs{font:2.9px Arial,Helvetica,sans-serif;fill:#666}
+.pl{font:700 3.1px Arial,Helvetica,sans-serif;fill:#b5462f;text-anchor:middle;dominant-baseline:central}
+.pt{font:2.8px Arial,Helvetica,sans-serif;fill:#777;text-anchor:middle;dominant-baseline:central}
+@page{size:A4 portrait;margin:0}
+@media print{
+  body{background:#fff}
+  #bar{display:none}
+  #pages{padding:0;gap:0;display:block;zoom:1!important}
+  .page{box-shadow:none;break-after:page;page-break-after:always}
+  .page:last-child{break-after:auto;page-break-after:auto}
+}
+</style>
+</head>
+<body>
+<div id="bar">
+  <h1>Bakemaler</h1>
+  <label>Variant
+    <select id="v">
+      <option value="detalj">Detaljert – forslag 1, 2 og 4</option>
+      <option value="enkel">Forenklet – forslag 3 (Godterikvartalet)</option>
+    </select>
+  </label>
+  <label>Målestokk
+    <select id="s"><option value="100">1:100</option><option value="150" selected>1:150</option><option value="200">1:200</option></select>
+  </label>
+  <label>Deigtykkelse
+    <select id="t"><option value="3">3 mm</option><option value="4" selected>4 mm</option><option value="5">5 mm</option></select>
+  </label>
+  <button class="primary" id="print">Skriv ut / lagre som PDF</button>
+  <a class="btn" href="pepperkakekvartalet.html">← 3D-skissen</a>
+  <span id="info"></span>
+</div>
+<div id="pages"></div>
+
+<script>
+(function(){
+'use strict';
+/* Samme mål som i 3D-skissen (meter; x = øst, z = sør, origo = hjørnet Steenstrups gate/Helgesens gate) */
+const CH=2.6,PLINTH=0.9;
+const BLD={
+  A:{id:'A',adr:'Helgesens gate 5',type:'L',pos:[0,0],rot:0,La:20,Da:11,Lb:23.5,Db:11,eave:15.0,rise:2.6,floors:[3.9,3.5,3.4,3.3],
+     fac:{a:{axes:8,ground:['g','w','w','s','sd','w','w','w']},ch:{axes:1,ground:['w']},b:{axes:9,ground:['w','w','w','w','d','w','w','w','w']},ya:{axes:4},yb:{axes:5}},
+     nm:{a:'Helgesens gate',b:'Steenstrups gate',endA:'Markveien 27',endB:'Steenstrups gate 5'},farge:'salviegrønn'},
+  B:{id:'B',adr:'Markveien 27',type:'L',pos:[40,0],rot:-Math.PI/2,La:22,Da:11.5,Lb:20,Db:11.5,eave:11.6,rise:2.6,mansard:true,floors:[4.0,3.5,3.2],
+     fac:{a:{axes:8,ground:['w','A','w','w','w','w','s','s']},ch:{axes:1,ground:['sd']},b:{axes:7,ground:['s','w','w','w','w','w','w']},ya:{axes:4},yb:{axes:3}},
+     nm:{a:'Markveien',b:'Helgesens gate',endA:'Markveien 29',endB:'Helgesens gate 5'},farge:'kremhvit, svart mansardtak'},
+  C:{id:'C',adr:'Steenstrups gate 5',type:'I',x0:0,x1:12,z0:23.5,z1:46,street:'W',eave:14.6,rise:2.7,floors:[3.8,3.4,3.3,3.2],
+     fac:{s:{axes:10,ground:['w','w','w','w','p','w','w','w','w','w']},y:{axes:10}},
+     nm:{s:'Steenstrups gate',n:'Helgesens gate 5'},endText:'GOD',farge:'lakserosa',port:{kind:'door',w:1.8,hf:0.8}},
+  D:{id:'D',adr:'Markveien 29',type:'I',x0:28.5,x1:40,z0:22,z1:44.5,street:'E',eave:13.8,rise:2.6,floors:[3.6,3.2,3.1,3.0],
+     fac:{s:{axes:9,ground:['w','w','w','w','p','w','w','w','w']},y:{axes:9}},
+     nm:{s:'Markveien',n:'Markveien 27'},endText:'JUL',farge:'hvit',port:{kind:'iron',w:2.0,hf:0.74}}
+};
+const VAR={
+  detalj:{name:'Detaljert (forslag 1, 2 og 4)',chamfer:true},
+  enkel:{name:'Forenklet (forslag 3 – Godterikvartalet)',chamfer:false,simplify:true,uniform:14}
+};
+const qs=new URLSearchParams(location.search);
+const st={v:VAR[qs.get('v')]?qs.get('v'):'detalj',s:[100,150,200].includes(+qs.get('s'))?+qs.get('s'):150,t:[3,4,5].includes(+qs.get('t'))?+qs.get('t'):4};
+const r1=v=>Math.round(v*10)/10, f=v=>(Math.round(v*100)/100).toString();
+const mm=v=>Math.round(v)+'';
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const scaleFloors=(fl,eave)=>{const k=(eave-PLINTH)/fl.reduce((a,b)=>a+b,0);return fl.map(x=>x*k);};
+function toWorld(b,p){if(b.type!=='L')return p;const c=Math.cos(b.rot),s=Math.sin(b.rot);return[p[0]*c+p[1]*s+b.pos[0],-p[0]*s+p[1]*c+b.pos[1]];}
+
+/* Vinduer og dører på en fasade (meter, x fra venstre sett utenfra, y fra bakken) */
+function axesOf(b,key,V){
+  const fc=b.fac[key]||{};let axes=fc.axes||0,ground=fc.ground?fc.ground.slice():null;
+  if(V.simplify&&axes>1){
+    const n2=Math.max(2,Math.round(axes/2)),pr=['p','g','A','d','sd','s','w'];
+    if(ground){const g2=[];for(let i=0;i<n2;i++){const a=ground[Math.min(axes-1,2*i)],c=ground[Math.min(axes-1,2*i+1)];g2.push(pr.indexOf(a)<=pr.indexOf(c)?a:c);}ground=g2;}
+    axes=n2;
+  }
+  /* portrom: bakgårdsveggen speiler gatefasadens akser, så de to åpningene står rett overfor hverandre */
+  if(b.port&&key==='y'){const s=axesOf(b,'s',V);axes=s.axes;ground=new Array(axes).fill('w');ground[axes-1-s.ground.indexOf('p')]='p';}
+  return{axes,ground};
+}
+/* Portåpningen i meter: u = avstand fra fasadens venstre ende (sett fra gata) til midten, gw = bredde, top = høyde */
+function portDims(b,V){
+  if(!b.port)return null;
+  const fl=scaleFloors(b.floors,V.uniform||b.eave),s=axesOf(b,'s',V),w=b.z1-b.z0,m=Math.min(0.5,w*0.04),pitch=(w-2*m)/s.axes;
+  return{u:m+(s.ground.indexOf('p')+0.5)*pitch,gw:b.port.w*(V.simplify?1.35:1),top:PLINTH+fl[0]*b.port.hf};
+}
+function facadeShapes(b,key,kind,w,V){
+  const{axes,ground}=axesOf(b,key,V),pd=portDims(b,V);
+  const eave=V.uniform||b.eave,floors=scaleFloors(b.floors,eave),yb=[PLINTH];floors.forEach((x,i)=>yb.push(yb[i]+x));
+  const m=axes?Math.min(0.5,w*0.04):0,pitch=axes?(w-2*m)/axes:0,yardDoor=kind==='yard'&&!pd?Math.floor(axes/2):-1,sh=[];
+  for(let fl=0;fl<floors.length;fl++)for(let i=0;i<axes;i++){
+    let kd='w';if(fl===0&&ground)kd=ground[i]||'w';if(fl===0&&i===yardDoor)kd='d';
+    const x=m+(i+0.5)*pitch,y0=yb[fl],fh=floors[fl];
+    if(kd==='p'){sh.push({x,y:0,w:pd.gw,h:pd.top,port:1});}
+    else if(kd==='w'){const ww=Math.min(V.simplify?1.9:1.22,pitch*0.6);sh.push({x,y:y0+fh*(fl===0?0.22:0.26),w:ww,h:fh*(fl===0?0.56:0.57),cross:1});}
+    else if(kd==='d'){sh.push({x,y:0.3,w:Math.min(1.3,pitch*0.62),h:y0+fh*0.74-0.3});}
+    else if(kd==='g'||kd==='A'){sh.push({x,y:0.12,w:kd==='g'?Math.min(2.25,pitch*0.98):Math.min(1.5,pitch*0.7),h:y0+fh*0.8-0.12,rise:kd==='g'?0.55:0.5});}
+    else{const bot=kd==='s'?y0+0.25:0.3;sh.push({x,y:bot,w:kd==='s'?Math.min(pitch*0.86,2.0):Math.min(1.25,pitch*0.62),h:y0+fh*0.8-bot});}
+  }
+  return{sh,bands:yb.slice(1,-1)};
+}
+
+/* Takprofil på tvers av fløyen: [s, høyde], s = 0 ved gatefasaden, 1 ved bakgårdsfasaden */
+function roofProfile(b,eave,D,V){
+  if(b.mansard&&!V.simplify){const i=1/D;return[[0,eave],[i,eave+2.5],[0.5,eave+3.3],[1-i,eave+2.5],[1,eave]];}
+  const o=0.38/D,rise=b.rise;return[[-o,eave-rise*2*o],[0.5,eave+rise],[1+o,eave-rise*2*o]];
+}
+function innerProfile(b,eave,D,V){
+  if(b.mansard&&!V.simplify)return[[0,eave],[1,eave+2.5],[D/2,eave+3.3],[D-1,eave+2.5],[D,eave]];
+  return[[0,eave],[D/2,eave+b.rise],[D,eave]];
+}
+/* Brett ut en plan flate (3D-punkter [x, høyde, z]) til 2D, sett fra oversiden */
+function flatten(pts){
+  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+        cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len=a=>Math.hypot(a[0],a[1],a[2]),
+        norm=a=>{const l=len(a);return[a[0]/l,a[1]/l,a[2]/l];},neg=a=>[-a[0],-a[1],-a[2]];
+  let e1=norm(sub(pts[1],pts[0])),n=null;
+  for(let i=2;i<pts.length;i++){const c=cross(e1,sub(pts[i],pts[0]));if(len(c)>1e-6){n=norm(c);break;}}
+  if(n[1]<0)n=neg(n);
+  let e2=cross(n,e1);if(e2[1]<0){e1=neg(e1);e2=neg(e2);}
+  let uv=pts.map(p=>{const d=sub(p,pts[0]);return[dot(d,e1),dot(d,e2)];});
+  uv=uv.filter((p,i,a)=>{const q=a[(i+a.length-1)%a.length];return Math.hypot(p[0]-q[0],p[1]-q[1])>1e-6;});
+  const us=uv.map(p=>p[0]),vs=uv.map(p=>p[1]),u0=Math.min(...us),v1=Math.max(...vs);
+  return{pts:uv.map(p=>[p[0]-u0,v1-p[1]]),w:Math.max(...us)-u0,h:v1-Math.min(...vs)};
+}
+
+/* ───────────── Delene ───────────── */
+function genBuilding(b,V,t,k){
+  const P=[],eave=V.uniform||b.eave;let n=0;
+  const next=()=>b.id+(++n);
+  const inner=(code,name,W,H,narrow)=>{
+    let s='<text class="code" x="'+f(W/2)+'" y="'+f(H*0.45)+'"'+(W<24?' style="font-size:6px"':'')+'>'+code+'</text>';
+    if(!narrow&&name.length*1.05<W-3)s+='<text class="nm" x="1.5" y="'+f(H-1.6)+'">'+esc(code+' · '+name)+'</text>';
+    return s;
+  };
+  function wall(key,kind,name,p0,p1,adjL,adjR){
+    const code=next(),wn=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),W=wn*k+adjL+adjR,H=eave*k,fs=facadeShapes(b,key,kind,wn,V);
+    let s='<rect class="cut" x="0" y="0" width="'+f(W)+'" height="'+f(H)+'"/>';
+    s+='<line class="band" x1="0" x2="'+f(W)+'" y1="'+f(H-PLINTH*k)+'" y2="'+f(H-PLINTH*k)+'"/>';
+    for(const y of fs.bands)s+='<line class="band" x1="0" x2="'+f(W)+'" y1="'+f(H-y*k)+'" y2="'+f(H-y*k)+'"/>';
+    for(const o of fs.sh){
+      const x=adjL+(o.x-o.w/2)*k,y=H-(o.y+o.h)*k,w=o.w*k,h=o.h*k;
+      if(o.port){
+        s+='<rect class="hole" x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'"/>'+
+           '<text class="nm" text-anchor="middle" transform="translate('+f(x+w/2+0.7)+','+f(y+h/2)+') rotate(-90)">skjær ut</text>';
+        continue;
+      }
+      if(o.rise){const r=o.rise*k;s+='<path class="open" d="M'+f(x)+' '+f(y+h)+'V'+f(y+r)+'A'+f(w/2)+' '+f(r)+' 0 0 1 '+f(x+w)+' '+f(y+r)+'V'+f(y+h)+'Z"/>';}
+      else s+='<rect class="open" x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'"/>';
+      if(o.cross)s+='<path class="thin" d="M'+f(x+w/2)+' '+f(y)+'V'+f(y+h)+'M'+f(x)+' '+f(y+h*0.34)+'H'+f(x+w)+'"/>';
+    }
+    s+=inner(code,name+' – sett utenfra',W,H,true);
+    const n0=[-(p1[1]-p0[1])/wn,(p1[0]-p0[0])/wn],mid=[(p0[0]+p1[0])/2,(p0[1]+p1[1])/2];
+    P.push({code,name,type:'Vegg',W,H,svg:s,plan:{a:toWorld(b,p0),b:toWorld(b,p1),m:toWorld(b,[mid[0]+n0[0]*2.1,mid[1]+n0[1]*2.1])}});
+  }
+  function gable(name,p0,p1,D,text){
+    const code=next(),Dm=D*k,prof=innerProfile(b,eave,D,V).map(p=>[p[0]*k,p[1]*k]);
+    const at=x=>{for(let i=1;i<prof.length;i++)if(x<=prof[i][0]+1e-9){const a=prof[i-1],c=prof[i];return a[1]+(c[1]-a[1])*(x-a[0])/(c[0]-a[0]);}return prof[prof.length-1][1];};
+    const top=[[t,at(t)]];prof.forEach(p=>{if(p[0]>t+1e-6&&p[0]<Dm-t-1e-6)top.push(p);});top.push([Dm-t,at(Dm-t)]);
+    const W=Dm-2*t,H=Math.max(...top.map(p=>p[1]));
+    const pts=[[0,H],[W,H]].concat(top.slice().reverse().map(p=>[p[0]-t,H-p[1]]));
+    let s='<polygon class="cut" points="'+pts.map(p=>f(p[0])+','+f(p[1])).join(' ')+'"/>';
+    s+='<line class="band" x1="0" x2="'+f(W)+'" y1="'+f(H-eave*k)+'" y2="'+f(H-eave*k)+'"/>';
+    if(text)s+='<text class="pt" x="'+f(W/2)+'" y="'+f(H*0.72)+'" style="font-size:'+f(Math.min(9,W/4))+'px;fill:#bbb">'+text+'</text>';
+    s+='<text class="code" x="'+f(W/2)+'" y="'+f(H*0.45)+'">'+code+'</text>';
+    const wn=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),n0=[-(p1[1]-p0[1])/wn,(p1[0]-p0[0])/wn],mid=[(p0[0]+p1[0])/2,(p0[1]+p1[1])/2];
+    P.push({code,name,type:'Gavl',W,H,svg:s,plan:{a:toWorld(b,p0),b:toWorld(b,p1),m:toWorld(b,[mid[0]-n0[0]*2.1,mid[1]-n0[1]*2.1]),gable:1}});
+  }
+  function roof(name,pts3){
+    const code=next(),fl=flatten(pts3),W=fl.w*k,H=fl.h*k;
+    let s='<polygon class="cut" points="'+fl.pts.map(p=>f(p[0]*k)+','+f(p[1]*k)).join(' ')+'"/>';
+    const cx=fl.pts.reduce((a,p)=>a+p[0],0)/fl.pts.length*k,cy=fl.pts.reduce((a,p)=>a+p[1],0)/fl.pts.length*k;
+    s+='<text class="code" x="'+f(cx)+'" y="'+f(cy)+'" style="font-size:'+f(Math.max(3,Math.min(9,H*0.5,W*0.3)))+'px">'+code+'</text>';
+    P.push({code,name,type:'Tak',W,H,svg:s});
+  }
+  /* små rektangulære deler (portrom og port); guide = sprøytemal som ikke skal bakes */
+  function part(type,name,W,H,detail,qty,guide){
+    const code=next(),fs=Math.max(2.2,Math.min(9,W*0.42,H*0.55));
+    const s='<rect class="'+(guide?'guide':'cut')+'" x="0" y="0" width="'+f(W)+'" height="'+f(H)+'"/>'+(detail||'')+
+            '<text class="code" x="'+f(W/2)+'" y="'+f(H/2)+'" style="font-size:'+f(fs)+'px">'+code+'</text>';
+    P.push({code,name,type,W,H,svg:s,qty:qty||1});
+  }
+  const box=(cls,x,y,w,h)=>'<rect class="'+cls+'" x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'"/>';
+  if(b.type==='L'){
+    const c=V.chamfer?CH:0,{La,Da,Lb,Db}=b,q=0.414*t,mans=b.mansard&&!V.simplify;
+    wall('a','street','Fasade mot '+b.nm.a,[La,0],[c,0],0,c?-q:0);
+    if(c)wall('ch','street','Avskåret hjørne',[c,0],[0,c],-q,-q);
+    wall('b','street','Fasade mot '+b.nm.b,[0,c],[0,Lb],c?-q:-t,0);
+    wall('ya','yard','Bakgårdsvegg, fløy mot '+b.nm.a,[Db,Da],[La,Da],t,0);
+    wall('yb','yard','Bakgårdsvegg, fløy mot '+b.nm.b,[Db,Lb],[Db,Da],0,0);
+    gable('Skillevegg mot '+b.nm.endA,[La,Da],[La,0],Da);
+    gable('Skillevegg mot '+b.nm.endB,[0,Lb],[Db,Lb],Db);
+    const prof=roofProfile(b,eave,Da,V),cc=s=>c*Math.max(0,1-2*s),Na=s=>[s*Db+cc(s),s*Da],Nb=s=>[s*Db,s*Da+cc(s)];
+    for(let i=1;i<prof.length;i++){
+      const[s0,h0]=prof[i-1],[s1,h1]=prof[i],street=s1<=0.5+1e-9,a0=Na(s0),a1=Na(s1),b0=Nb(s0),b1=Nb(s1);
+      const part=mans?((i===1||i===prof.length-1)?'Mansard, bratt del':'Mansard, toppflate'):'Takflate';
+      const side=nm=>street?' mot '+nm:' mot bakgården (fløyen mot '+nm+')';
+      roof(part+side(b.nm.a),[[a0[0],h0,a0[1]],[La,h0,s0*Da],[La,h1,s1*Da],[a1[0],h1,a1[1]]]);
+      if(cc(s0)>1e-6)roof(part+' over det avskårne hjørnet',[[b0[0],h0,b0[1]],[a0[0],h0,a0[1]],[a1[0],h1,a1[1]],[b1[0],h1,b1[1]]]);
+      roof(part+side(b.nm.b),[[s0*Db,h0,Lb],[b0[0],h0,b0[1]],[b1[0],h1,b1[1]],[s1*Db,h1,Lb]]);
+    }
+  }else{
+    const{x0,x1,z0,z1}=b,D=x1-x0,W=b.street==='W',pd=portDims(b,V),po=pd?' (med portåpning)':'';
+    wall('s','street','Fasade mot '+b.nm.s+po,W?[x0,z0]:[x1,z1],W?[x0,z1]:[x1,z0],0,0);
+    wall('y','yard','Bakgårdsvegg'+po,W?[x1,z1]:[x0,z0],W?[x1,z0]:[x0,z1],0,0);
+    gable('Skillevegg mot '+b.nm.n,[x1,z0],[x0,z0],D);
+    gable('Gavl mot sør'+(b.endText?' (plass til «'+b.endText+'»)':''),[x0,z1],[x1,z1],D,b.endText);
+    if(pd){
+      /* portrommet: to sidevegger og et tak mellom langveggene, pluss selve porten */
+      const L=D*k-2*t,gw=pd.gw*k,top=pd.top*k,door=b.port.kind==='door',th=(door?Math.min(1.15,pd.top*0.3):Math.min(0.62,pd.top*0.18))*k,lh=top-th,lw=gw/2;
+      part('Portrom','Portrom, sidevegg (mellom langveggene, kant i kant med åpningen)',L,top,'',2);
+      part('Portrom','Portrom, tak (legges oppå sideveggene)',L,gw+2*t);
+      if(door){
+        const mg=0.08*k,pw=(gw-4*mg)/3,lm=0.1*k,gh=lh*0.66;let d='';
+        for(let i=0;i<3;i++)d+=box('thin',mg+i*(pw+mg),mg,pw,th-2*mg);
+        part('Port','Overlys med tre ruter (øverst i åpningen)',gw,th,d);
+        part('Port','Rødt dørblad med glass (limes åpent innover)',lw,lh,box('thin',lm,lm,lw-2*lm,gh)+box('thin',lm,gh+2*lm,lw-2*lm,lh-gh-3.4*lm),2);
+      }else{
+        const bm=0.14*k,fw=gw/4-0.16*k,n=Math.max(3,Math.floor(lw/2.2));let d='<line class="thin" x1="0" x2="'+f(gw)+'" y1="'+f(th-bm)+'" y2="'+f(th-bm)+'"/>',g='';
+        for(let i=0;i<4;i++)d+=box('thin',(i+0.5)*gw/4-fw/2,0.1*k,fw,th-bm-0.2*k);
+        part('Port','Mørkt overfelt med fire speil (øverst i åpningen)',gw,th,d);
+        for(let i=0;i<=n;i++){const x=0.4+i*(lw-0.8)/n;g+='<line class="pipe" x1="'+f(x)+'" x2="'+f(x)+'" y1="0.6" y2="'+f(lh-0.6)+'"/>';}
+        for(const y of[0.9,lh*0.52,lh-0.9])g+='<line class="pipe" x1="0.4" x2="'+f(lw-0.4)+'" y1="'+f(y)+'" y2="'+f(y)+'"/>';
+        part('Sprøytemal','Smijernsfløy – sprøytes i smeltet sjokolade på bakepapir',lw,lh,g,2,true);
+      }
+    }
+    const prof=roofProfile(b,eave,D,V),xs=s=>W?x0+s*D:x1-s*D;
+    for(let i=1;i<prof.length;i++){const[s0,h0]=prof[i-1],[s1,h1]=prof[i];
+      roof(i===1?'Takflate mot '+b.nm.s:'Takflate mot bakgården',[[xs(s0),h0,z0],[xs(s0),h0,z1],[xs(s1),h1,z1],[xs(s1),h1,z0]]);}
+  }
+  return P;
+}
+
+/* ───────────── Sideoppsett ───────────── */
+const PG={x:10,y:25,w:190,h:240,gap:5,lab:9};
+function layout(groups){
+  const pages=[];
+  for(const g of groups){
+    const shelves=[];let page=null;
+    const items=g.pieces.map(p=>{const rot=p.W>PG.w,w=rot?p.H:p.W,h=rot?p.W:p.H,lw=Math.max((p.code.length+3+p.name.length+(p.qty>1?9:0))*1.42,24);return{p,rot,w,h,sw:Math.min(PG.w,Math.max(w,lw)),sh:h+PG.lab};});
+    items.sort((a,b)=>b.sh-a.sh);
+    for(const it of items){
+      let sf=shelves.find(s=>s.x+it.sw<=PG.w+0.01&&it.sh<=s.h+0.01);
+      if(!sf){
+        const last=shelves[shelves.length-1];let y=last&&last.page===page?last.y+last.h+PG.gap:0;
+        if(!page||y+it.sh>PG.h){page={g,items:[]};pages.push(page);y=0;}
+        sf={page,y,h:it.sh,x:0};shelves.push(sf);
+      }
+      sf.page.items.push({it,x:PG.x+sf.x,y:PG.y+sf.y});sf.x+=it.sw+PG.gap;
+    }
+  }
+  return pages;
+}
+function ruler(){
+  let s='<g transform="translate(10,281)"><line x1="0" x2="100" y1="0" y2="0" stroke="#111" stroke-width=".3"/>';
+  for(let i=0;i<=10;i++)s+='<line x1="'+i*10+'" x2="'+i*10+'" y1="'+(i%5?-1.5:-3)+'" y2="0" stroke="#111" stroke-width=".3"/>';
+  s+='<text class="dim" x="0" y="4">0</text><text class="dim" x="48" y="4">50</text><text class="dim" x="96.5" y="4">100 mm</text>';
+  s+='<text class="dim" x="112" y="0.8">Kontroll: streken skal måle nøyaktig 100 mm.</text><text class="dim" x="112" y="4.4">Skriv ut i 100 % («faktisk størrelse»), ikke «tilpass til side».</text></g>';
+  return s;
+}
+function planSvg(groups){
+  const sp=2.45,ox=17,oy=15,X=p=>f(ox+p[0]*sp),Z=p=>f(oy+p[1]*sp);let s='';
+  for(const g of groups){const b=g.b,c=VAR[st.v].chamfer?CH:0;
+    const loc=b.type==='L'?(c?[[c,0],[b.La,0],[b.La,b.Da],[b.Db,b.Da],[b.Db,b.Lb],[0,b.Lb],[0,c]]:[[0,0],[b.La,0],[b.La,b.Da],[b.Db,b.Da],[b.Db,b.Lb],[0,b.Lb]]):[[b.x0,b.z0],[b.x1,b.z0],[b.x1,b.z1],[b.x0,b.z1]];
+    s+='<polygon points="'+loc.map(p=>{const w=toWorld(b,p);return X(w)+','+Z(w);}).join(' ')+'" fill="#f4ecdf" stroke="#333" stroke-width=".45" stroke-linejoin="round"/>';
+    const pd=portDims(b,VAR[st.v]);
+    if(pd){const zp=b.street==='W'?b.z0+pd.u:b.z1-pd.u;
+      s+='<rect x="'+X([b.x0,0])+'" y="'+Z([0,zp-pd.gw/2])+'" width="'+f((b.x1-b.x0)*sp)+'" height="'+f(pd.gw*sp)+'" fill="#fff" stroke="#333" stroke-width=".25"/>'+
+         '<text class="pt" x="'+X([(b.x0+b.x1)/2,0])+'" y="'+Z([0,zp])+'" style="font-size:2.2px">portrom</text>';}
+  }
+  for(const g of groups)for(const p of g.pieces)if(p.plan){
+    if(p.plan.gable)s+='<line x1="'+X(p.plan.a)+'" y1="'+Z(p.plan.a)+'" x2="'+X(p.plan.b)+'" y2="'+Z(p.plan.b)+'" stroke="#b5462f" stroke-width=".5" stroke-dasharray="1.4 1"/>';
+    s+='<text class="pl" x="'+X(p.plan.m)+'" y="'+Z(p.plan.m)+'">'+p.code+'</text>';
+  }
+  s+='<text class="pt" x="'+f(ox+20*sp)+'" y="6">HELGESENS GATE</text>';
+  s+='<text class="pt" transform="translate(5.5,'+f(oy+23*sp)+') rotate(-90)">STEENSTRUPS GATE</text>';
+  s+='<text class="pt" transform="translate('+f(ox+40*sp+11)+','+f(oy+23*sp)+') rotate(90)">MARKVEIEN</text>';
+  s+='<text class="pt" x="'+f(ox+20.2*sp)+'" y="'+f(oy+30*sp)+'">bakgård</text>';
+  s+='<text class="pt" x="'+f(ox+20.2*sp)+'" y="'+f(oy+33*sp)+'" style="font-size:2.3px">(åpen mot sør)</text>';
+  s+='<path d="M'+f(ox+20*sp)+' '+f(oy+44*sp)+'v-9m-2 3l2-3l2 3" stroke="#777" stroke-width=".4" fill="none"/><text class="pt" x="'+f(ox+20*sp)+'" y="'+f(oy+46*sp)+'">N</text>';
+  return'<svg viewBox="0 0 130 134" width="112mm" height="115.4mm">'+s+'</svg>';
+}
+
+function render(){
+  const V=VAR[st.v],k=1000/st.s,t=st.t,cm=m=>(m*k/10);
+  const groups=Object.values(BLD).map(b=>({b,pieces:genBuilding(b,V,t,k)}));
+  const qty=p=>p.qty>1?' – '+p.qty+' stk.':'';
+  /* delelisten deles på flere sider når den blir lang; en gruppeoverskrift blir aldri stående alene nederst */
+  const RPP=36,lists=[[]];
+  for(const g of groups){
+    let cur=lists[lists.length-1];if(cur.length>=RPP-1){cur=[];lists.push(cur);}
+    cur.push('<tr class="grp"><td colspan="4">'+g.b.id+' · '+g.b.adr+'</td></tr>');
+    for(const p of g.pieces){
+      if(cur.length>=RPP){cur=['<tr class="grp"><td colspan="4">'+g.b.id+' · '+g.b.adr+' (forts.)</td></tr>'];lists.push(cur);}
+      cur.push('<tr><td><b>'+p.code+'</b></td><td>'+esc(p.name+qty(p))+'</td><td>'+p.type+'</td><td class="n">'+mm(p.W)+' × '+mm(p.H)+'</td></tr>');
+    }
+  }
+  const pages=layout(groups),first=lists.length+2,total=pages.length+lists.length+1,nPieces=groups.reduce((a,g)=>a+g.pieces.reduce((c,p)=>c+(p.qty||1),0),0);
+  const nf=v=>v.toFixed(1).replace('.',',');
+  const eaves=Object.values(BLD).map(b=>V.uniform||b.eave),top=Math.max(...Object.values(BLD).map(b=>(V.uniform||b.eave)+(b.mansard&&!V.simplify?3.3:b.rise)));
+  let h='';
+  /* side 1: oversikt */
+  h+='<section class="page"><div class="doc"><h2>Bakemaler – Pepperkakekvartalet</h2>'+
+     '<p class="lead">Steenstrups gate 5 → Helgesens gate 5 → Markveien 27–29 · '+V.name+' · målestokk 1:'+st.s+'</p>'+
+     '<div class="cols"><div>'+planSvg(groups)+'</div><div><h3 style="margin-top:0">Nøkkeltall</h3><dl>'+
+     '<dt>Målestokk</dt><dd>1:'+st.s+' (1 m = '+nf(k)+' mm)</dd>'+
+     '<dt>Deigtykkelse</dt><dd>'+t+' mm</dd>'+
+     '<dt>Grunnflate</dt><dd>'+nf(cm(40))+' × '+nf(cm(46))+' cm</dd>'+
+     '<dt>Brett, minst</dt><dd>'+Math.ceil(cm(40)+8)+' × '+Math.ceil(cm(46)+8)+' cm</dd>'+
+     '<dt>Vegghøyder</dt><dd>'+nf(cm(Math.min(...eaves)))+(Math.min(...eaves)===Math.max(...eaves)?'':'–'+nf(cm(Math.max(...eaves))))+' cm</dd>'+
+     '<dt>Høyeste møne</dt><dd>'+nf(cm(top))+' cm</dd>'+
+     '<dt>Antall deler</dt><dd>'+nPieces+'</dd>'+
+     '<dt>Ark</dt><dd>'+total+' sider A4</dd></dl>'+
+     '<h3>Gårdene</h3><ul>'+groups.map(g=>'<li><b>'+g.b.id+'</b> '+g.b.adr+' ('+g.b.farge+')</li>').join('')+'</ul>'+
+     '<p style="font-size:8.6pt;color:#666;margin:3mm 0 0">Kodene i planen viser hvor hver vegg står. Stiplede røde linjer er skillevegger/gavler. Takdelene står i delelisten.</p></div></div>'+
+     '<h3>Slik bruker dere malene</h3><ol>'+
+     '<li><b>Skriv ut i 100 %</b> og mål kontrollstreken nederst på et av arkene. Klipp ut delene.</li>'+
+     '<li>Kjevle deigen til '+t+' mm rett på bakepapir, legg malen på og skjær rundt med skarp kniv. Stikk gjennom papiret med en nål for å merke vinduer og dører'+(st.v==='detalj'?' – eller skjær vinduene helt ut hvis dere lager sukkerglass (forslag 4)':'')+'.</li>'+
+     '<li>Stek, og legg malen på igjen mens platene er varme: skjær kantene rene. Platene må ligge flatt til de er kalde.</li>'+
+     '<li><b>Dekorer veggene liggende</b>, før montering. Alle vegger er tegnet sett utenfra, med bakken ned.</li>'+
+     '<li>Bygg hver gård for seg. Langveggene (mot gate og bakgård) står ytterst; skilleveggene/gavlene settes <i>mellom</i> dem og er derfor tegnet 2 × '+t+' mm smalere. Lim med smeltet sukker eller tykk glasur.</li>'+
+     (V.chamfer?'<li>Ved de avskårne hjørnene er veggene kortet litt ned så platene møtes uten fasing. Fugen fylles med glasur.</li>':'<li>I hjørnene går fasaden mot Helgesens gate (A) og Markveien (B) helt ut; den andre fasaden er kortet ned med én platetykkelse.</li>')+
+     '<li><b>Portrommene</b> i Steenstrups gate 5 (C) og Markveien 29 (D): skjær ut åpningene merket «skjær ut» i både gatefasaden og bakgårdsveggen før steking. Sett de to sideveggene kant i kant med åpningen, mellom langveggene, og legg portromstaket oppå – før taket på gården kommer på.</li>'+
+     '<li>Portene står litt inne i åpningen, åpne innover. C: overlyset limes øverst, de to røde dørbladene under (ruter av sukkerglass eller lys glasur). D: det mørke overfeltet øverst; smijernsfløyene sprøytes i smeltet sjokolade på bakepapir over malen, stivner og løftes av.</li>'+
+     '<li>Sett gårdene sammen på brettet: start med hjørnegårdene A og B, deretter C og D. Gårdene har ulik høyde og skal stå tett inntil hverandre.</li>'+
+     '<li>Tak til slutt. Takflatene er tegnet uten fratrekk for platetykkelse – puss kantene på skrå med rivjern der de møtes i møne, grat og kilrenne.</li></ol>'+
+     (V.chamfer?'<p style="font-size:8.6pt;color:#666;margin:2.5mm 0 0">Arkene (takvinduene) på mansardtaket til Markveien 27 er for små til å bake: sprøyt dem med glasur eller form dem i marsipan. Piper lages av sukkerbiter eller deigrester.</p>':'')+
+     '<div class="foot">Side 1 av '+total+' · Mål fra OpenStreetMap, fasader fra Google Street View. Bakgårdsfasader og takform er forenklet.</div></div></section>';
+  /* side 2: deleliste */
+  lists.forEach((rows,i)=>{
+    h+='<section class="page"><div class="doc"><h2>Deleliste'+(lists.length>1?' ('+(i+1)+' av '+lists.length+')':'')+'</h2><p class="lead">'+V.name+' · 1:'+st.s+' · '+t+' mm deig · alle mål i mm (bredde × høyde, største utstrekning)</p><table><tr><th>Kode</th><th>Del</th><th>Type</th><th class="n">Mål (mm)</th></tr>'+
+       rows.join('')+'</table><div class="foot">Side '+(i+2)+' av '+total+'</div></div></section>';
+  });
+  /* malsider */
+  pages.forEach((pg,i)=>{
+    let s='<text class="hd" x="10" y="12">'+pg.g.b.id+' · '+esc(pg.g.b.adr)+'</text><text class="hs" x="10" y="17.5">Bakemaler · '+esc(V.name)+' · 1:'+st.s+' · '+t+' mm deig · '+esc(pg.g.b.farge)+'</text>'+
+          '<text class="hs" x="200" y="12" text-anchor="end">Side '+(i+first)+' av '+total+'</text><line x1="10" x2="200" y1="20.5" y2="20.5" stroke="#ccc" stroke-width=".25"/>';
+    for(const o of pg.items){const p=o.it.p;
+      s+='<g transform="translate('+f(o.x)+','+f(o.y)+')"><g'+(o.it.rot?' transform="translate('+f(p.H)+',0) rotate(90)"':'')+'>'+p.svg+'</g>'+
+         '<text class="lbl" x="0" y="'+f(o.it.h+3.8)+'">'+p.code+'<tspan style="font-weight:400"> · '+esc(p.name+qty(p))+'</tspan></text>'+
+         '<text class="dim" x="0" y="'+f(o.it.h+7.3)+'">'+mm(p.W)+' × '+mm(p.H)+' mm'+(o.it.rot?' (dreid 90°)':'')+'</text></g>';
+    }
+    h+='<section class="page"><svg viewBox="0 0 210 297">'+s+ruler()+'</svg></section>';
+  });
+  document.getElementById('pages').innerHTML=h;
+  document.getElementById('info').textContent=nPieces+' deler på '+total+' A4-sider';
+  fit();
+}
+function fit(){const el=document.getElementById('pages'),w=document.documentElement.clientWidth-24;el.style.zoom=Math.min(1,w/794);}
+['v','s','t'].forEach(id=>{const el=document.getElementById(id);el.value=st[id];el.onchange=()=>{st[id]=id==='v'?el.value:+el.value;history.replaceState(null,'','?v='+st.v+'&s='+st.s+'&t='+st.t);render();};});
+document.getElementById('print').onclick=()=>window.print();
+window.addEventListener('resize',fit);
+render();
+})();
+</script>
+</body>
+</html>
