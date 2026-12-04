@@ -190,6 +190,14 @@ function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i)
 function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
 function gingerFill(g,W,H,base,r){g.fillStyle=base;g.fillRect(0,0,W,H);const n=Math.round(W*H/110);for(let i=0;i<n;i++){g.fillStyle=r()<0.5?'rgba(70,35,10,0.10)':'rgba(255,220,170,0.09)';g.beginPath();g.arc(r()*W,r()*H,0.6+r()*1.7,0,6.2832);g.fill();}}
 const scaleFloors=(fl,eave)=>{const k=(eave-PLINTH)/fl.reduce((a,b)=>a+b,0);return fl.map(f=>f*k);};
+/* Vindusradenes underkant (y) og båndene mellom radene, i meter over bakken – samme regel som i bakemalene. Radene over 1. etasje fordeles jevnt
+   mellom åpningene i 1. etasje og gesimsen, så veggstripa over øverste rad blir like bred som stripene mellom radene. */
+function winRows(floors,eave,portTop){
+  const up=floors.slice(1),base=Math.max(PLINTH+floors[0]*0.8,portTop||0),gap=(eave-base-up.reduce((a,x)=>a+x*0.57,0))/(up.length+1);
+  const y=[PLINTH+floors[0]*0.22],bands=[PLINTH+floors[0]];let c=base;
+  up.forEach((x,i)=>{if(i)bands.push(c+gap/2);c+=gap;y.push(c);c+=x*0.57;});
+  return{y,bands,gap};
+}
 const nb=(v,d=1)=>v.toFixed(d).replace('.',',');
 
 /* ───────────── Fasadetegning (lerret → tekstur) ───────────── */
@@ -214,6 +222,7 @@ function drawFacade(spec,T){
     if(e&&on){e.fillStyle='#ffc766';if(round){rr(e,px,py,pw,ph,0.1*PX);e.fill();}else e.fillRect(px,py,pw,ph);}
   }
   const yb=[spec.plinth];spec.floors.forEach((f,i)=>yb.push(yb[i]+f));
+  const wr=winRows(spec.floors,spec.h,spec.port?spec.port.top:0),bd=wr.bands;
   const n=spec.axes,m=n?Math.min(0.5,spec.w*0.04):0,pitch=n?(spec.w-2*m)/n:0,ax=i=>m+(i+0.5)*pitch;
   const frieze=orn.bands?0.8:0.5,holes=[];
 
@@ -226,7 +235,7 @@ function drawFacade(spec,T){
     }
     R(0,0,spec.w,spec.plinth,col.plinth);
     if(street){
-      if(orn.bands)for(let i=2;i<yb.length-1;i++)R(0,yb[i]-0.08,spec.w,0.16,col.trim);
+      if(orn.bands)for(let i=2;i<yb.length-1;i++)R(0,bd[i-1]-0.08,spec.w,0.16,col.trim);
       R(0,yb[1]-0.14,spec.w,0.28,col.trim);R(0,yb[1]-0.17,spec.w,0.03,'rgba(0,0,0,0.18)');
       R(0,spec.h-frieze,spec.w,frieze,col.trim);R(0,spec.h-frieze-0.04,spec.w,0.04,'rgba(0,0,0,0.2)');
       if(orn.bands)for(let x=0.15;x<spec.w;x+=0.5)R(x,spec.h-0.62,0.22,0.2,'rgba(0,0,0,0.10)');
@@ -253,13 +262,13 @@ function drawFacade(spec,T){
     line(0,yb[1],spec.w,yb[1],0.09);
     if(T.candy)for(let x=0.3,k=0;x<spec.w;x+=0.55,k++)dot(x,yb[1]-0.24,0.13,CANDY[(k+spec.id.charCodeAt(0))%CANDY.length]);
     else for(let x=0.25;x<spec.w;x+=0.4)dot(x,yb[1]-0.2,0.06);
-    if(orn.bands&&!T.simplify)for(let i=2;i<yb.length-1;i++)line(0,yb[i]-0.02,spec.w,yb[i]-0.02,0.05);
+    if(orn.bands&&!T.simplify)for(let i=2;i<yb.length-1;i++)line(0,bd[i-1]-0.02,spec.w,bd[i-1]-0.02,0.05);
   }
 
   /* åpninger */
   function opening(kind,x,y0,fh,f){
     if(kind==='w'){
-      const ww=Math.min(T.simplify?1.9:1.22,pitch*0.6),wh=fh*(f===0?0.56:0.57),sy=y0+fh*(f===0?0.22:0.26);
+      const ww=Math.min(T.simplify?1.9:1.22,pitch*0.6),wh=fh*(f===0?0.56:0.57),sy=wr.y[f];
       if(!piped){
         if(street){
           const pil=orn.pil&&orn.pil.includes(f)?0.1:0;
