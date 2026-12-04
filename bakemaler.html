@@ -374,7 +374,7 @@ function render(){
      '<li>Sett gårdene sammen på brettet: start med hjørnegårdene A og B, deretter C og D. Gårdene har ulik høyde og skal stå tett inntil hverandre.</li>'+
      '<li>Tak til slutt. Takflatene er tegnet uten fratrekk for platetykkelse – puss kantene på skrå med rivjern der de møtes i møne, grat og kilrenne.</li></ol>'+
      (V.chamfer?'<p style="font-size:8.6pt;color:#666;margin:2.5mm 0 0">Arkene (takvinduene) på mansardtaket til Markveien 27 er for små til å bake: sprøyt dem med glasur eller form dem i marsipan. Piper lages av sukkerbiter eller deigrester.</p>':'')+
-     '<div class="foot">Side 1 av '+total+' · Mål fra OpenStreetMap, fasader fra Google Street View. Bakgårdsfasader og takform er forenklet.</div></div></section>';
+     '<div class="foot">Side 1 av '+total+' · Mål fra kartdata © OpenStreetMap-bidragsytere (ODbL, openstreetmap.org/copyright), fasader fra Google Street View. Bakgårdsfasader og takform er forenklet.</div></div></section>';
   /* side 2: deleliste */
   lists.forEach((rows,i)=>{
     h+='<section class="page"><div class="doc"><h2>Deleliste'+(lists.length>1?' ('+(i+1)+' av '+lists.length+')':'')+'</h2><p class="lead">'+V.name+' · 1:'+st.s+' · '+t+' mm deig · alle mål i mm (bredde × høyde, største utstrekning)</p><table><tr><th>Kode</th><th>Del</th><th>Type</th><th class="n">Mål (mm)</th></tr>'+
