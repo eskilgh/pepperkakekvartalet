@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pepperkake-NRK – nytt hovedkontor på Normannsløkka</title>
+<style>
+:root{--bg:#f6efe4;--ink:#3b2a1e;--muted:#7b6757;--card:#fffaf2;--line:#e4d5c0;--accent:#b5462f;--green:#2f6b4f}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 350px;height:100vh}
+#stage{position:relative;min-height:0;overflow:hidden;background:linear-gradient(#bcd6ee,#eef2f3 70%);transition:background .4s}
+#c{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
+#tabs{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.tab{border:1px solid rgba(59,42,30,.25);background:rgba(255,250,242,.9);color:var(--ink);border-radius:999px;padding:7px 14px 7px 8px;font:inherit;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;backdrop-filter:blur(4px)}
+.tab b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px}
+.tab[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.tab[aria-selected=true] b{background:#fff;color:var(--accent)}
+#views{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 24px)}
+.view{border:1px solid rgba(59,42,30,.2);background:rgba(255,250,242,.85);border-radius:8px;padding:5px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink)}
+.view:hover,.tab:hover{filter:brightness(.96)}
+#hint{position:absolute;right:14px;bottom:50px;font-size:12px;color:rgba(40,30,20,.6);pointer-events:none;text-shadow:0 0 4px #fff}
+#stage.dark #hint{color:rgba(255,255,255,.65);text-shadow:none}
+#err{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-weight:600;background:var(--bg)}
+#err[hidden]{display:none}
+#panel{overflow:auto;border-left:1px solid var(--line);background:var(--card);padding:18px 18px 28px}
+h1{font-size:20px;margin:0 0 2px;letter-spacing:.2px}
+.sub{margin:0 0 14px;color:var(--muted);font-size:13px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:20px 0 8px}
+h3{font-size:16px;margin:0 0 6px}
+#prop{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+#prop p{margin:0 0 8px}
+#prop ul{margin:0 0 8px;padding-left:18px}
+#prop li{margin:2px 0}
+.stars{color:var(--accent);letter-spacing:2px}
+.meta{font-size:12.5px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted)}
+td.n,th.n{text-align:right;white-space:nowrap}
+select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.sum{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:8px 0 10px;font-size:13px}
+.sum span:nth-child(odd){color:var(--muted)}
+.fact{display:grid;grid-template-columns:14px 1fr;gap:4px 8px;margin:0 0 10px;font-size:13px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.25);margin-top:3px}
+.fact b{display:block}
+label.chk{display:flex;gap:8px;align-items:center;margin:4px 0;cursor:pointer}
+.btnlink{display:inline-block;margin-top:4px;padding:8px 14px;border-radius:8px;background:var(--accent);color:#fff;font-weight:600;text-decoration:none}
+.btnlink:hover{filter:brightness(.94)}
+.src{font-size:12.5px;color:var(--muted)}
+.src a{color:var(--green)}
+@media (max-width:980px){
+  #app{grid-template-columns:1fr;height:auto}
+  #stage{height:66vh;min-height:380px}
+  #panel{border-left:0;border-top:1px solid var(--line);overflow:visible}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <canvas id="c" tabindex="0" aria-label="3D-skisse av NRKs nye hovedkontor som pepperkakehus"></canvas>
+    <div id="tabs" role="tablist" aria-label="Forslag"></div>
+    <div id="views"></div>
+    <div id="hint">Dra for å rotere · rull for å zoome · høyreklikk-dra for å flytte</div>
+    <div id="err" hidden>Kunne ikke laste 3D-biblioteket (three.js). Sjekk nettforbindelsen og last siden på nytt.</div>
+  </main>
+  <aside id="panel">
+    <h1>Pepperkake-NRK</h1>
+    <p class="sub">NRKs nye hovedkontor «Sirkulær» · Normannsløkka på Ensjø · planlagt ferdig i 2029</p>
+    <div id="prop"></div>
+
+    <h2>Mål for baksten</h2>
+    <label>Målestokk
+      <select id="scale">
+        <option value="350">1:350 – stort</option>
+        <option value="400" selected>1:400 – anbefalt</option>
+        <option value="500">1:500 – kompakt</option>
+      </select>
+    </label>
+    <div id="dims"></div>
+    <a id="maler" class="btnlink" href="nrk-bakemaler.html">Åpne bakemaler for dette forslaget →</a>
+
+    <h2>Bygget i korte trekk</h2>
+    <div id="facts"></div>
+
+    <h2>Visning</h2>
+    <label class="chk"><input type="checkbox" id="lbl" checked> Vis navn</label>
+    <label class="chk"><input type="checkbox" id="rot" checked> Roter sakte</label>
+
+    <h2>Kilder og forbehold</h2>
+    <div class="src">
+      Vinnerutkastet «Sirkulær» (2025) er tegnet av Nordic Office of Architecture, Arup og Rodeo Arkitekter. Reguleringsplanen ble vedtatt av Oslo bystyre i juni 2026.
+      Form, fasader og plassering:
+      <a href="https://info.nrk.no/normannslokka/" target="_blank" rel="noopener">NRK om Normannsløkka</a>,
+      <a href="https://info.nrk.no/slik-blir-vart-nye-hovedkontor/" target="_blank" rel="noopener">NRKs illustrasjoner</a>,
+      <a href="https://www.rodeo-arkitekter.no/projects/nrk-hq" target="_blank" rel="noopener">Rodeo Arkitekter (situasjonsplan)</a>,
+      <a href="https://www.arkitektur.no/aktuelt/konkurranser/slik-blir-nye-nrk/" target="_blank" rel="noopener">Arkitektur.no</a>,
+      <a href="https://www.futurebuilt.no/forbildeprosjekter/nrk-p%C3%A5-normannsl%C3%B8kka" target="_blank" rel="noopener">FutureBuilt</a> og
+      <a href="https://www.nrk.no/oppdrag/nrks-reguleringsplan-vedtatt-av-oslo-bystyre-1.17925380" target="_blank" rel="noopener">reguleringsvedtaket</a>.
+      Målestokk, gater og jernbane: <a href="https://www.openstreetmap.org/#map=18/59.9159/10.7840" target="_blank" rel="noopener">OpenStreetMap</a>.
+      Målene er lest av situasjonsplanen og kalibrert mot kartet – regn med ±10 %. Høydene er anslått ut fra etasjetall og regulert makshøyde (42 m).
+      Sokkelens fotavtrykk er forenklet fra rundt 19 til 11 hjørner (6 i forslag 3), kronen er bygd som en mangekant, og vindusfeltene er færre og større enn i virkeligheten, så det blir mulig å bake.
+      At klokkehjørnet står mot Ensjøplassen er min tolkning av illustrasjonene. Bygget er ikke ferdig prosjektert, så detaljer kan endre seg.
+      <br><br>Se også: <a href="pepperkakekvartalet.html">Pepperkakekvartalet på Grünerløkka</a>.
+    </div>
+  </aside>
+</div>
+
+<script>
+(function(){
+'use strict';
+const CDN=['https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js','https://unpkg.com/three@0.149.0/build/three.min.js'];
+(function load(i){
+  if(window.THREE) return start();
+  if(i>=CDN.length){ document.getElementById('err').hidden=false; return; }
+  const s=document.createElement('script'); s.src=CDN[i]; s.onload=start; s.onerror=()=>load(i+1); document.head.appendChild(s);
+})(0);
+
+/* ───────────── Data: bygget i meter (x = øst, z = sør, origo = kronens sentrum) ───────────── */
+const HB=21;      // sokkelens høyde: fire etasjer med dobbelthøy første etasje
+const HC=19;      // kronens høyde over takparken: inntrukket bånd + fire kontoretasjer
+const RC=38;      // kronens radius (diameter ca. 76 m)
+const GZ=8.2;     // høyden på første etasje-sonen i sokkelen
+const DARK=2.5;   // mørkt, inntrukket bånd nederst i kronen («kronen svever»)
+const CW=8;       // bredden på klokketårnet
+const ATR={x:-4,z:10,r:12.5};   // rundt overlys over atriet, litt ute av sentrum
+/* Sokkelens fotavtrykk, med klokka sett ovenfra. Lest av situasjonsplanen og forenklet. */
+const POLY={
+  detalj:[[-54,-54],[-17,-54],[-17,-46],[14,-46],[61,-2],[37,22],[10,49],[-3,39.5],[-18.5,50],[-37,24],[-54,-12]],
+  enkel:[[-54,-54],[14,-50],[61,-2],[8,50],[-20,50],[-54,-12]]
+};
+/* Én vegg per kant, fra hjørne i til hjørne i+1. clockL/clockR = klokketårnet dekker venstre/høyre ende. */
+const WALLS={
+  detalj:[{n:'mot Ensjøveien, vestre del'},{n:'i spranget mot Ensjøveien'},{n:'mot Ensjøveien, midtre del'},{n:'langs Ensjøveien i nordøst'},
+          {n:'mot Ensjøplassen, østre del',clockL:1},{n:'hovedfasaden mot Ensjøplassen',ent:1,clockR:1},
+          {n:'mot søndre tverrforbindelse, østre del'},{n:'mot søndre tverrforbindelse, vestre del'},
+          {n:'mot parkdraget, søndre del'},{n:'mot parkdraget og Gjøvikbanen'},{n:'mot Nordre plass'}],
+  enkel:[{n:'mot Ensjøveien i nord'},{n:'langs Ensjøveien i nordøst'},{n:'hovedfasaden mot Ensjøplassen',ent:1,clock:1},
+         {n:'mot søndre tverrforbindelse'},{n:'mot parkdraget og Gjøvikbanen'},{n:'mot Nordre plass'}]
+};
+/* Omgivelsene (fra OpenStreetMap, flyttet til samme origo) */
+const GND={x0:-104,z0:-88,w:212,d:180,k:8};
+const RAIL=[[-111,-89],[-96.5,-52.2],[-87.5,-29.2],[-79.5,-10.2],[-72.5,4.8],[-61.5,27.8],[-53.5,42.8],[-43.5,60.8],[-29.5,85.8],[-25,94]];
+const ROAD=[[-120.5,-53.2],[-96.5,-62.2],[-42.5,-73.2],[-31.5,-73.2],[-14.5,-71.2],[6.5,-66.2],[20.5,-61.2],[40.5,-50.2],[52.5,-42.2],[64.5,-32.2],[76.5,-18.2],[99.5,9.8],[122.5,39.8]];
+const TUBE=[[-64.5,-99.2],[-40.5,-69.2],[-26.5,-45.2],[-17.5,-22.2],[-11.5,-1.2],[-5.5,23.8],[1.5,46.8],[11.5,72.8],[22.5,91.8]];
+const PLAZA=[[61,-2],[90,22],[74,58],[30,82],[0,62],[-3,39.5]];
+const NPLASS=[[-50,-60],[-50,-10],[-60,-12],[-74,-24],[-88,-58],[-70,-67]];
+const PARK=[[-70,-24],[-64,-4],[-54,20],[-42,44],[-28,62],[-8,68],[22,74]];
+const TREES=[[-40,-63],[-24,-62],[-8,-59],[22,-52],[36,-44],[48,-33],[58,-21],[69,-9],[-66,-30],[-69,-8],[-58,10],[-46,33],[-39,48],[-28,70],[-12,60],[2,72],[84,14],[92,30],[10,80]];
+
+/* ───────────── Forslagene ───────────── */
+const GB='#b5723d', GBD='#93592c', ICE='#fffaf2';
+const CANDY=['#e23b3b','#f4b400','#2f9e5b','#2b7fd9','#f06aa8','#ff8a1f'];
+const gb=(pane,extra)=>Object.assign({up:GB,gr:GB,trim:ICE,frame:ICE,plinth:GB,pane,crown:GB,fin:ICE,roof:GBD},extra||{});
+const THEMES={
+  real:{key:'real',nr:1,name:'Naturtro Normannsløkka',mode:'fill',
+    sky:'linear-gradient(#bcd6ee,#eef2f3 70%)',hemi:[0xffffff,0x9a8f84,0.74],sun:[0xfff4e0,0.82],
+    ground:{base:'#b9c4a6',road:'#8d8f93',walk:'#cfcac2',plaza:'#c99684',water:'#7fa7bf',rail:'#9b958c',text:'#ffffff',muted:'#6f7a63'},
+    col:{up:'#cfc6b6',gr:'#a9854f',trim:'#e4dccd',frame:'#3a3632',plinth:'#8f8a80',pane:'#5d7180',crown:'#c9a55e',fin:'#d9b76a',roof:'#a7b49a'},
+    text:'Sokkelen i lys, varmgrå tegl med høy første etasje i gyllen bronse, klokke på hjørnet mot Ensjøplassen og grønn takpark. Oppå «svever» den runde kronen med gylne lameller. Mest gjenkjennelig – slik bygget er tegnet.',
+    how:['Sokkelen: lys gråbeige kongeglasur eller tynn marsipan; vinduer i mørk sjokolade, bronsefeltene nederst i karamell eller gullstøv.','Kronen: 24 smale plater i ring. Lamellene sprøytes i gul glasur, vindusbåndene i mørk sjokolade.','Takpark av grønn kokos, rosmarin og hakkede pistasjnøtter; atriet i kronetaket får «glass» av smeltede drops.'],
+    stars:4,level:'Krevende – mange deler i kronen og flere farger'},
+  classic:{key:'classic',nr:2,name:'Klassisk pepperkake',mode:'piped',icing:true,extras:['snowman'],
+    sky:'linear-gradient(#efe0c9,#fbf4e8 70%)',hemi:[0xffffff,0xb39a80,0.78],sun:[0xfff1dc,0.8],
+    ground:{base:'#f8f6f1',road:'#e9e6df',walk:'#f3f0ea',plaza:'#f1e4da',water:'#cfe3ee',rail:'#e4dfd6',text:'#93592c',muted:'#b9a892'},
+    col:gb('#7c4a26'),
+    text:'Alt i brun pepperkake – arkitekturen tegnes med hvit glasur: vindusrader, søylene i første etasje, klokka og NRK-logoen over inngangen. Kronens lameller blir loddrette glasurstriper.',
+    how:['Tynn tyll (nr. 1–2) til vinduer og lameller, bredere tyll til gesims og snø.','Klokka er en hvit glasursirkel med tolv prikker og to visere, på en egen liten plate som limes utenpå hjørnet.','Takparken: melis som snø og små grantrær av grønn glasur eller rosmarin.'],
+    stars:3,level:'Middels – én glasur, men tålmodighetsarbeid'},
+  candy:{key:'candy',nr:3,name:'Godterihuset på Ensjø',mode:'piped',simplify:true,icing:true,candy:true,extras:['lollipops'],
+    sky:'linear-gradient(#ffd9e6,#fff6ea 70%)',hemi:[0xffffff,0xc9a58c,0.8],sun:[0xffffff,0.8],
+    ground:{base:'#fbf8f3',road:'#f0e6e0',walk:'#f8f2ee',plaza:'#ffe3ea',water:'#bfe3f5',rail:'#efe4dc',text:'#c0392b',muted:'#d2b7a5'},
+    col:gb('#d9edff'),
+    text:'Forenklet og barnevennlig: sokkelen har seks rette vegger i stedet for elleve, kronen 16 brede plater i stedet for 24, og vinduene er færre og større. Lamellene blir polkagriser, og kronetaket et lokk av hvit glasur med Non Stop.',
+    how:['Kronen: sukkerstenger eller polkagrisstriper i skjøtene mellom platene, lyseblå glasur i vindusbåndene.','Sokkelen: Non Stop langs gesimsen, klokka sprøytes rett på hovedfasaden.','Kjærlighet på pinne som trær på Ensjøplassen, seigmenn på vei inn hovedinngangen.'],
+    stars:2,level:'Enklest – få deler, rette kutt, fint å lage med barn'},
+  night:{key:'night',nr:4,name:'Julenatt på Normannsløkka',mode:'piped',icing:true,glow:1.15,dark:true,snowfall:true,extras:['snowman'],
+    sky:'linear-gradient(#0b1430,#22315c 75%,#3a4672)',hemi:[0x6f84c8,0x1d1712,0.34],sun:[0x9fb4ff,0.32],
+    ground:{base:'#e3e9f4',road:'#cfd6e6',walk:'#dde4f0',plaza:'#d9dff0',water:'#9fb7dc',rail:'#c9d1e3',text:'#5c6c94',muted:'#a9b4cf'},
+    col:gb('#4a2d18'),
+    text:'Kronen lyser som en lykt: vindusbåndene skjæres ut og fylles med smeltede gule drops («sukkerglass»), og atriet blir et rundt glasstak. Lys inni, snø på takparken og juletre på Ensjøplassen.',
+    how:['Skjær ut vindusbåndene i kronen og inngangspartiet før steking; fyll med knuste drops de siste 3–4 minuttene i ovnen.','Legg en batteridrevet LED-lenke i kronen før taket kommer på – la gjerne kronetaket ligge løst.','Tykk hvit glasur som snø på takpark og kronetak, melis siktes over til slutt.'],
+    stars:4,level:'Krevende – utskjæring og sukkerglass, men størst effekt'}
+};
+const FACTS=[
+  ['#cfc6b6','Sokkelen','Fire etasjer, omtrent like høy som nabobebyggelsen. Her ligger de tunge funksjonene: studioer, verksteder, nyhetsgulv, konsertstudio for Kringkastingsorkesteret og en sentral «monteringshall». Lys tegl med teglribber, høy første etasje med søyler og bronsefarget metall.'],
+  ['#c9a55e','Kronen','Fire kontoretasjer i en sirkel på ca. 76 m i diameter, trukket inn fra sokkelens kanter og kledd med loddrette, gylne lameller. Sirkelen «svever» over sokkelen.'],
+  ['#93ad7c','Takparken','Mellom sokkel og krone ligger en grønn takterrasse hele veien rundt bygget.'],
+  ['#9fb6c4','Atriet','Et rundt overlys, litt ute av sentrum, slipper dagslys ned i midten av huset.'],
+  ['#c99684','Tomta','Ensjøveien 3–7 på Normannsløkka, der Ensjø møter Kampen og Tøyen – mellom Gjøvikbanen i vest og Ensjøveien i nord og øst. Hovedinngangen vender mot den nye Ensjøplassen i sørøst, og T-banen går i tunnel under tomta.']
+];
+
+/* ───────────── Hjelpere ───────────── */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function gingerFill(g,W,H,base,r){g.fillStyle=base;g.fillRect(0,0,W,H);const n=Math.round(W*H/110);for(let i=0;i<n;i++){g.fillStyle=r()<0.5?'rgba(70,35,10,0.10)':'rgba(255,220,170,0.09)';g.beginPath();g.arc(r()*W,r()*H,0.6+r()*1.7,0,6.2832);g.fill();}}
+const nb=(v,d=1)=>v.toFixed(d).replace('.',',');
+const dist=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
+const bbox=P=>{const xs=P.map(p=>p[0]),zs=P.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);return{x0,x1,z0,z1,w:x1-x0,d:z1-z0};};
+const polyArea=P=>Math.abs(P.reduce((s,p,i)=>{const q=P[(i+1)%P.length];return s+p[0]*q[1]-q[0]*p[1];},0))/2;
+function inside(P,x,z){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
+function edgeDist(P,x,z){let d=1e9;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],vx=b[0]-a[0],vz=b[1]-a[1],t=clamp(((x-a[0])*vx+(z-a[1])*vz)/(vx*vx+vz*vz),0,1);d=Math.min(d,Math.hypot(x-a[0]-t*vx,z-a[1]-t*vz));}return d;}
+const onTerrace=(P,x,z,mg)=>inside(P,x,z)&&edgeDist(P,x,z)>mg&&Math.hypot(x,z)>RC+mg;
+
+/* Felt på en sokkelvegg (meter; x fra venstre sett utenfra, y fra bakken). Samme oppsett som i bakemalene. */
+function wallLayout(w,ws,simple){
+  if(ws.plate)return{n:0,m:0,pitch:w,ww:0,gw:0,bays:[],rows:[],gy:[0,0],ent:null,zone:null,ck:{x:w/2,y:15.3,r:2.5},pass:{x:w/2,w:4.6,h:6.9},noPillar:()=>true};
+  const m=1.0,n=Math.max(1,Math.round((w-2*m)/(simple?10:6.5))),pitch=(w-2*m)/n;
+  const ww=Math.min(pitch*0.62,simple?6:4.2),gw=Math.min(pitch-1.8,ww+1.0);
+  const ent=ws.ent?{x:w*(ws.clock?0.42:0.46),w:simple?14:12,h:GZ-0.4}:null;
+  const zone=ws.clockL?[0,CW/2+0.3]:ws.clockR?[w-CW/2-0.3,w]:null;
+  const ck=ws.clock?{x:w-6.5,y:15.2,r:2.6}:null;
+  const bays=[];
+  for(let i=0;i<n;i++){
+    const x=m+(i+0.5)*pitch;
+    if(zone&&x+ww/2>zone[0]&&x-ww/2<zone[1])continue;
+    bays.push({x,ground:!(ent&&Math.abs(x-ent.x)<ent.w/2+gw/2+0.4),upper:!(ck&&Math.abs(x-ck.x)<ck.r+ww/2+0.3)});
+  }
+  const noPillar=x=>!!((ent&&Math.abs(x-ent.x)<ent.w/2+0.3)||(zone&&x>zone[0]-0.2&&x<zone[1]+0.2));
+  return{n,m,pitch,ww,gw,bays,rows:[[9.8,3.6],[14.6,3.6]],gy:[0.5,GZ-1.7],ent,zone,ck,pass:null,noPillar};
+}
+
+/* ───────────── Fasadetegning (lerret → tekstur) ───────────── */
+const PX=16,PXC=24;
+function painter(Wm,Hm,px,T,seed){
+  const W=Math.max(16,Math.round(Wm*px)),H=Math.round(Hm*px);
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+  let ev=null,e=null;
+  if(T.glow){ev=document.createElement('canvas');ev.width=W;ev.height=H;e=ev.getContext('2d');e.fillStyle='#000';e.fillRect(0,0,W,H);}
+  const piped=T.mode==='piped',col=T.col,X=m=>m*px,Y=m=>H-m*px;
+  const o={cv,ev,g,e,W,H,X,Y,piped,col,r:rng(hash(seed+T.key))};
+  o.R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(X(x),Y(y+h),w*px,h*px);};
+  o.line=(x0,y0,x1,y1,lw,c)=>{g.strokeStyle=c||ICE;g.lineWidth=(lw||0.3)*px;g.lineCap='round';g.beginPath();g.moveTo(X(x0),Y(y0));g.lineTo(X(x1),Y(y1));g.stroke();};
+  o.dot=(x,y,rad,c)=>{g.fillStyle=c||ICE;g.beginPath();g.arc(X(x),Y(y),rad*px,0,6.2832);g.fill();};
+  o.glass=(x,y,w,h,on,warm)=>{
+    const px0=X(x),py=Y(y+h),pw=w*px,ph=h*px;let fill;
+    if(!piped){const gr=g.createLinearGradient(0,py,0,py+ph);if(warm){gr.addColorStop(0,'#f0d59a');gr.addColorStop(1,'#b98f52');}else{gr.addColorStop(0,'#7d93a3');gr.addColorStop(1,'#3d4b57');}fill=gr;}
+    else if(T.glow){if(on){const gr=g.createLinearGradient(0,py,0,py+ph);gr.addColorStop(0,'#ffe9a8');gr.addColorStop(1,'#ffb347');fill=gr;}else fill='#4a2d18';}
+    else fill=col.pane;
+    g.fillStyle=fill;g.fillRect(px0,py,pw,ph);
+    if(e&&on){e.fillStyle='#ffc766';e.fillRect(px0,py,pw,ph);}
+  };
+  o.frame=(x,y,w,h,lw)=>{g.strokeStyle=piped?ICE:col.frame;g.lineWidth=(lw||(piped?0.26:0.12))*px;g.lineJoin='round';g.strokeRect(X(x),Y(y+h),w*px,h*px);};
+  return o;
+}
+function drawWall(spec,T){
+  const p=painter(spec.w,spec.h,PX,T,spec.id),{g,e,W,H,X,Y,R,line,dot,glass,frame,piped,col,r}=p;
+  const L=wallLayout(spec.w,spec.ws,T.simplify),top=spec.h;
+  /* veggflate */
+  if(!piped){
+    R(0,0,spec.w,top,col.up);
+    g.fillStyle='rgba(60,45,30,0.06)';for(let y=0.4;y<top;y+=0.45)g.fillRect(0,Y(y),W,1);
+    if(!L.pass){
+      R(0,0,spec.w,GZ-0.9,col.gr);
+      for(let x=0.3;x<spec.w;x+=0.75){R(x,0,0.12,GZ-0.9,'rgba(255,228,165,0.30)');R(x+0.12,0,0.1,GZ-0.9,'rgba(60,35,5,0.22)');}
+      R(0,GZ-1.0,spec.w,0.1,'rgba(0,0,0,0.22)');
+    }
+    R(0,0,spec.w,0.35,col.plinth);
+  }else{
+    gingerFill(g,W,H,col.up,r);
+    if(!L.pass){g.fillStyle='rgba(70,30,5,0.13)';g.fillRect(0,Y(GZ),W,GZ*PX);}
+  }
+  /* første etasje: glass mellom søyler */
+  for(const b of L.bays)if(b.ground){
+    const x=b.x-L.gw/2,y=L.gy[0],h=L.gy[1];glass(x,y,L.gw,h,r()<0.85,true);
+    if(piped)frame(x,y,L.gw,h);
+    else{R(b.x-0.06,y,0.12,h,col.frame);R(x,y+h*0.6,L.gw,0.12,col.frame);}
+  }
+  if(L.n)for(let i=0;i<=L.n;i++){
+    const x=L.m+i*L.pitch;if(L.noPillar(x))continue;
+    if(piped)line(x,0.5,x,GZ-0.8,0.3);
+    else{R(x-0.55,0,1.1,GZ-0.9,col.up);R(x+0.55,0,0.12,GZ-0.9,'rgba(0,0,0,0.16)');}
+  }
+  /* bånd over første etasje */
+  if(!L.pass){
+    if(piped){
+      line(0,GZ,spec.w,GZ,0.34);
+      if(T.candy)for(let x=0.9,k=0;x<spec.w;x+=1.9,k++)dot(x,GZ-0.75,0.42,CANDY[(k+spec.id.length)%CANDY.length]);
+      else for(let x=0.6;x<spec.w;x+=1.3)dot(x,GZ-0.7,0.18);
+    }else R(0,GZ+0.55,spec.w,0.07,'rgba(0,0,0,0.10)');
+  }
+  /* teglribber og to vindusrader */
+  if(L.n&&!T.simplify)for(let i=0;i<=L.n;i++){
+    const x=L.m+i*L.pitch;if(L.zone&&x>L.zone[0]-0.2&&x<L.zone[1]+0.2)continue;
+    if(piped)line(x,GZ+1.0,x,top-2.0,0.16);
+    else{R(x-0.24,GZ+0.7,0.24,top-1.4-GZ-0.7,'rgba(255,255,255,0.24)');R(x,GZ+0.7,0.24,top-1.4-GZ-0.7,'rgba(0,0,0,0.15)');}
+  }
+  for(const b of L.bays)if(b.upper)for(const row of L.rows){
+    const x=b.x-L.ww/2;glass(x,row[0],L.ww,row[1],r()<0.78);
+    if(piped){frame(x,row[0],L.ww,row[1]);line(b.x,row[0],b.x,row[0]+row[1],0.14);}
+    else{frame(x,row[0],L.ww,row[1]);R(b.x-0.05,row[0],0.1,row[1],col.frame);}
+  }
+  /* gesims */
+  if(piped){
+    line(0,top-1.3,spec.w,top-1.3,0.26);
+    for(let x=0.8,k=0;x<spec.w;x+=1.6,k++)dot(x,top-0.62,T.candy?0.36:0.2,T.candy?CANDY[k%CANDY.length]:ICE);
+  }else{R(0,top-0.3,spec.w,0.3,col.trim);R(0,top-1.35,spec.w,0.07,'rgba(0,0,0,0.12)');}
+  /* hovedinngang med NRK-logo */
+  if(L.ent){
+    const en=L.ent,x0=en.x-en.w/2;
+    if(!piped){R(x0-0.6,0,en.w+1.2,en.h+0.6,col.up);R(x0-0.6,en.h+0.6,en.w+1.2,0.08,'rgba(0,0,0,0.15)');}
+    glass(x0,0.25,en.w,en.h-0.25,true,true);
+    if(piped){frame(x0,0.25,en.w,en.h-0.25,0.32);line(x0,3.5,x0+en.w,3.5,0.2);line(en.x,0.25,en.x,3.5,0.18);}
+    else{for(let x=x0;x<=x0+en.w+0.01;x+=en.w/6)R(x-0.06,0.25,0.12,en.h-0.25,col.frame);R(x0,3.4,en.w,0.2,col.frame);R(en.x-1.7,0.25,3.4,3.15,'rgba(40,30,20,0.5)');}
+    const tc=piped?(T.glow?'#4a2d18':ICE):'#ffffff';
+    g.font='800 '+Math.round(3.0*PX)+'px "Segoe UI",system-ui,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';
+    g.fillStyle=tc;g.fillText('NRK',X(en.x),Y(5.75));
+    if(e){e.font=g.font;e.textAlign='center';e.textBaseline='middle';e.fillStyle='#000';e.fillText('NRK',X(en.x),Y(5.75));}
+  }
+  /* åpen passasje nederst i klokketårnet */
+  if(L.pass){
+    const a=L.pass,x0=a.x-a.w/2;
+    if(piped){glass(x0,0.2,a.w,a.h,true);frame(x0,0.2,a.w,a.h,0.3);}
+    else{const gr=g.createLinearGradient(0,Y(a.h),0,Y(0));gr.addColorStop(0,'#3d342c');gr.addColorStop(1,'#6a5846');g.fillStyle=gr;g.fillRect(X(x0),Y(a.h),a.w*PX,a.h*PX);R(x0,a.h,a.w,0.1,'rgba(0,0,0,0.25)');}
+  }
+  /* klokka */
+  if(L.ck){
+    const c=L.ck,ink=piped?GBD:col.frame;
+    if(piped){
+      g.fillStyle=T.glow?'#ffe9a8':ICE;g.beginPath();g.arc(X(c.x),Y(c.y),c.r*PX,0,6.2832);g.fill();
+      if(e){e.fillStyle='#ffc766';e.beginPath();e.arc(X(c.x),Y(c.y),c.r*PX,0,6.2832);e.fill();}
+      g.strokeStyle=ICE;g.lineWidth=0.3*PX;g.beginPath();g.arc(X(c.x),Y(c.y),(c.r+0.15)*PX,0,6.2832);g.stroke();
+    }
+    for(let i=0;i<12;i++){const a=i*Math.PI/6;dot(c.x+Math.sin(a)*c.r*0.82,c.y+Math.cos(a)*c.r*0.82,i%3?0.13:0.2,ink);}
+    line(c.x,c.y,c.x-Math.sin(1.05)*c.r*0.5,c.y+Math.cos(1.05)*c.r*0.5,0.22,ink);
+    line(c.x,c.y,c.x+Math.sin(0.21)*c.r*0.74,c.y+Math.cos(0.21)*c.r*0.74,0.15,ink);
+    dot(c.x,c.y,0.2,ink);
+  }
+  return{cv:p.cv,ev:p.ev};
+}
+/* Én kronefasett: mørkt bånd nederst, fire etasjer med vindusbånd, loddrette lameller */
+function drawCrown(T,wf){
+  const p=painter(wf,HC,PXC,T,'crown'),{g,W,H,X,Y,R,line,glass,frame,piped,col,r}=p;
+  const fl=(HC-DARK-0.9)/4,nf=T.simplify?3:2;
+  if(!piped){
+    const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#93a8b6');gr.addColorStop(1,'#4d5d69');g.fillStyle=gr;g.fillRect(0,0,W,H);
+    R(0,0,wf,DARK,'#30353a');R(0,DARK-0.3,wf,0.3,col.crown);
+    for(let i=0;i<4;i++){R(0,DARK+i*fl,wf,0.8,col.crown);R(0,DARK+i*fl+0.8,wf,0.07,'rgba(0,0,0,0.18)');}
+    R(0,HC-0.9,wf,0.9,col.crown);
+    for(let i=0;i<=nf;i++){const x=i*wf/nf;R(x-0.2,DARK,0.2,HC-DARK,col.fin);R(x,DARK,0.2,HC-DARK,'#a8843f');}
+  }else{
+    gingerFill(g,W,H,col.up,r);
+    g.fillStyle='rgba(70,30,5,0.22)';g.fillRect(0,Y(DARK),W,DARK*PXC);
+    for(let i=0;i<4;i++){const y=DARK+i*fl+0.95,h=fl-1.5;glass(0.75,y,wf-1.5,h,true);frame(0.75,y,wf-1.5,h,0.2);}
+    for(let i=1;i<nf;i++)line(i*wf/nf,DARK+0.3,i*wf/nf,HC-0.75,0.26);
+    line(0,HC-0.45,wf,HC-0.45,0.3);line(0,DARK,wf,DARK,0.22);
+  }
+  return{cv:p.cv,ev:p.ev};
+}
+/* Kronetaket sett ovenfra (nord opp) */
+function drawCrownRoof(T){
+  const S=768,Rr=RC+0.6,k=S/(2*Rr),cv=document.createElement('canvas');cv.width=cv.height=S;const g=cv.getContext('2d'),piped=T.mode==='piped',r=rng(hash('roof'+T.key));
+  let ev=null,e=null;if(T.glow){ev=document.createElement('canvas');ev.width=ev.height=S;e=ev.getContext('2d');e.fillStyle='#000';e.fillRect(0,0,S,S);}
+  const X=x=>(x+Rr)*k,Z=z=>(z+Rr)*k,disc=(c,x,z,rad)=>{c.beginPath();c.arc(X(x),Z(z),rad*k,0,6.2832);c.fill();},ring=(x,z,rad,lw,col)=>{g.strokeStyle=col;g.lineWidth=lw*k;g.beginPath();g.arc(X(x),Z(z),rad*k,0,6.2832);g.stroke();};
+  if(!piped){
+    g.fillStyle=T.col.roof;g.fillRect(0,0,S,S);
+    g.fillStyle='rgba(45,60,50,0.30)';for(let z=-RC+3;z<RC-2;z+=2.3)g.fillRect(0,Z(z),S,0.9*k);
+    ring(0,0,RC-1.5,3.6,T.col.roof);ring(0,0,RC,1.4,T.col.crown);
+    g.fillStyle='#e4dccd';disc(g,ATR.x,ATR.z,ATR.r+1.3);
+    const gr=g.createLinearGradient(0,Z(ATR.z-ATR.r),0,Z(ATR.z+ATR.r));gr.addColorStop(0,'#b7cad6');gr.addColorStop(1,'#7f98a8');g.fillStyle=gr;disc(g,ATR.x,ATR.z,ATR.r);
+    g.save();g.beginPath();g.arc(X(ATR.x),Z(ATR.z),ATR.r*k,0,6.2832);g.clip();g.strokeStyle='rgba(255,255,255,0.45)';g.lineWidth=1;
+    for(let d=-ATR.r;d<=ATR.r;d+=2.1){g.beginPath();g.moveTo(X(ATR.x+d),Z(ATR.z-ATR.r));g.lineTo(X(ATR.x+d),Z(ATR.z+ATR.r));g.moveTo(X(ATR.x-ATR.r),Z(ATR.z+d));g.lineTo(X(ATR.x+ATR.r),Z(ATR.z+d));g.stroke();}
+    g.restore();
+  }else{
+    gingerFill(g,S,S,T.col.up,r);
+    if(T.dark||T.candy){g.fillStyle=T.dark?'#eef2fb':ICE;disc(g,0,0,RC-1.2);}
+    else for(const rad of[RC-2.5,RC-10,RC-17.5]){g.setLineDash([2.4*k,1.6*k]);ring(0,0,rad,0.5,ICE);g.setLineDash([]);}
+    if(T.candy)for(let i=0;i<70;i++){const a=r()*6.2832,d=Math.sqrt(r())*(RC-4),x=Math.sin(a)*d,z=Math.cos(a)*d;if(Math.hypot(x-ATR.x,z-ATR.z)<ATR.r+2.5)continue;g.fillStyle=CANDY[i%CANDY.length];disc(g,x,z,1.15);}
+    g.fillStyle=T.glow?'#ffd98a':(T.candy?'#bfe3f5':'#e2a94f');disc(g,ATR.x,ATR.z,ATR.r);
+    if(e){e.fillStyle='#ffc766';disc(e,ATR.x,ATR.z,ATR.r);}
+    ring(ATR.x,ATR.z,ATR.r,0.8,ICE);
+  }
+  return{cv,ev};
+}
+/* Takparken oppå sokkelen (nord opp) */
+function drawTerrace(T,P,bb){
+  const k=8,cv=document.createElement('canvas');cv.width=Math.round(bb.w*k);cv.height=Math.round(bb.d*k);const g=cv.getContext('2d'),piped=T.mode==='piped',r=rng(hash('terr'+T.key));
+  const X=x=>(x-bb.x0)*k,Z=z=>(z-bb.z0)*k,outline=()=>{g.beginPath();P.forEach((p,i)=>i?g.lineTo(X(p[0]),Z(p[1])):g.moveTo(X(p[0]),Z(p[1])));g.closePath();};
+  if(piped)gingerFill(g,cv.width,cv.height,T.col.up,r);else{g.fillStyle='#93ad7c';g.fillRect(0,0,cv.width,cv.height);}
+  g.save();outline();g.clip();
+  if(!piped){
+    g.strokeStyle='#ddd6c6';g.lineWidth=3.2*k;g.beginPath();g.arc(X(0),Z(0),(RC+4.4)*k,0,6.2832);g.stroke();
+    g.fillStyle='#ddd6c6';g.beginPath();g.ellipse(X(-39),Z(-40),9*k,6*k,0.6,0,6.2832);g.fill();
+    for(let i=0;i<260;i++){const x=bb.x0+r()*bb.w,z=bb.z0+r()*bb.d;if(!onTerrace(P,x,z,1.6))continue;g.fillStyle=r()<0.5?'rgba(58,96,58,0.45)':'rgba(140,170,110,0.55)';g.beginPath();g.arc(X(x),Z(z),(1+r()*2.2)*k,0,6.2832);g.fill();}
+  }else{
+    if(T.dark||T.candy){g.globalAlpha=0.93;g.fillStyle=T.dark?'#eef2fb':ICE;g.fillRect(0,0,cv.width,cv.height);g.globalAlpha=1;}
+    for(let i=0;i<420;i++){const x=bb.x0+r()*bb.w,z=bb.z0+r()*bb.d;if(!onTerrace(P,x,z,2))continue;g.fillStyle=T.candy?CANDY[i%CANDY.length]:(i%3?'#2f8a4c':(T.dark?'#c9d6ee':ICE));g.beginPath();g.arc(X(x),Z(z),(0.6+r()*0.7)*k,0,6.2832);g.fill();}
+  }
+  g.restore();
+  g.strokeStyle=piped?(T.dark?'#eef2fb':ICE):T.col.trim;g.lineWidth=1.4*k;g.lineJoin='miter';outline();g.stroke();
+  return cv;
+}
+function drawGround(T){
+  const c=T.ground,k=GND.k,cv=document.createElement('canvas');cv.width=GND.w*k;cv.height=GND.d*k;const g=cv.getContext('2d');
+  const X=x=>(x-GND.x0)*k,Z=z=>(z-GND.z0)*k;
+  const trace=pts=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(X(p[0]),Z(p[1])):g.moveTo(X(p[0]),Z(p[1])));};
+  const poly=(pts,col)=>{g.fillStyle=col;trace(pts);g.closePath();g.fill();};
+  const path=(pts,w,col,dash)=>{g.strokeStyle=col;g.lineWidth=w*k;g.lineJoin='round';g.lineCap='butt';g.setLineDash(dash||[]);trace(pts);g.stroke();g.setLineDash([]);};
+  const offs=(pts,o)=>pts.map((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],l=dist(a,b);return[p[0]-(b[1]-a[1])/l*o,p[1]+(b[0]-a[0])/l*o];});
+  const txt=(s,x,z,deg,px,col,sp)=>{g.save();g.translate(X(x),Z(z));g.rotate(deg*Math.PI/180);g.fillStyle=col;g.font='700 '+px+'px system-ui,Segoe UI,sans-serif';g.textAlign='center';g.textBaseline='middle';if('letterSpacing' in g)g.letterSpacing=(sp||0)+'px';g.fillText(s,0,0);g.restore();};
+  g.fillStyle=c.base;g.fillRect(0,0,cv.width,cv.height);
+  poly(PLAZA,c.plaza);poly(NPLASS,c.walk);path(PARK,4,c.walk);
+  path(ROAD,16,c.walk);path(ROAD,9,c.road);
+  path(TUBE,1.1,c.muted,[11,9]);
+  path(RAIL,10,c.rail);for(const o of[-2.9,-1.5,1.5,2.9])path(offs(RAIL,o),0.24,c.muted);
+  g.fillStyle=c.walk;g.beginPath();g.arc(X(38),Z(50),7.7*k,0,6.2832);g.fill();
+  g.fillStyle=c.water;g.beginPath();g.arc(X(38),Z(50),6.5*k,0,6.2832);g.fill();
+  /* navnene leses utenfra, med «opp» inn mot bygget */
+  txt('ENSJØVEIEN',58.5,-37.2,219.8,34,c.text,6);
+  txt('ENSJØPLASSEN',63,41,-45,34,c.text,6);
+  txt('NORDRE PLASS',-69,-41,112,26,c.muted,4);
+  txt('GJØVIKBANEN',-80,13.5,64.7,24,c.muted,5);
+  txt('T-BANEN I TUNNEL',11,60.5,69,17,c.muted,3);
+  const nx=X(96),nz=Z(78);g.strokeStyle=c.muted;g.fillStyle=c.muted;g.lineWidth=4;g.beginPath();g.moveTo(nx,nz+26);g.lineTo(nx,nz-22);g.stroke();
+  g.beginPath();g.moveTo(nx,nz-36);g.lineTo(nx-11,nz-14);g.lineTo(nx+11,nz-14);g.closePath();g.fill();g.font='700 22px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('N',nx,nz+44);
+  return cv;
+}
+
+/* ───────────── 3D ───────────── */
+function start(){
+  const THREE=window.THREE;
+  if(THREE.ColorManagement){if('legacyMode' in THREE.ColorManagement)THREE.ColorManagement.legacyMode=false;else THREE.ColorManagement.enabled=true;}
+  const stage=document.getElementById('stage'),canvas=document.getElementById('c');
+  let renderer;
+  try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});}
+  catch(err){const el=document.getElementById('err');el.textContent='Nettleseren støtter ikke WebGL, så 3D-skissen kan ikke vises her.';el.hidden=false;return;}
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(32,1,3,2600);
+  const hemi=new THREE.HemisphereLight(0xffffff,0x998877,0.7);scene.add(hemi);
+  const sun=new THREE.DirectionalLight(0xffffff,0.8);sun.position.set(150,210,70);sun.castShadow=true;
+  sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-160,right:160,top:160,bottom:-160,near:20,far:640});sun.shadow.bias=-0.0005;sun.shadow.normalBias=0.2;scene.add(sun);
+  const maxAniso=renderer.capabilities.getMaxAnisotropy();
+  const tex=cv=>{const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=Math.min(8,maxAniso);return t;};
+  const lam=o=>new THREE.MeshLambertMaterial(o);
+  let model=null,labels=[],snow=null,T=THEMES.real;
+
+  function mesh(G,geo,mat,cast=true){const m=new THREE.Mesh(geo,mat);m.castShadow=cast;m.receiveShadow=true;G.add(m);return m;}
+  function solid(G,pts,h,mat){
+    const sh=new THREE.Shape();pts.forEach((p,i)=>i?sh.lineTo(p[0],-p[1]):sh.moveTo(p[0],-p[1]));
+    const geo=new THREE.ExtrudeGeometry(sh,{depth:h,bevelEnabled:false});geo.rotateX(-Math.PI/2);return mesh(G,geo,mat);
+  }
+  /* flate fra p0 til p1 (venstre → høyre sett utenfra), «out» meter utenfor linja */
+  function plane(G,p0,p1,y0,h,mat,out=0.05){
+    const w=dist(p0,p1),dx=(p1[0]-p0[0])/w,dz=(p1[1]-p0[1])/w;
+    const m=mesh(G,new THREE.PlaneGeometry(w,h),mat,false);
+    m.rotation.y=Math.atan2(-dz,dx);m.position.set((p0[0]+p1[0])/2-dz*out,y0+h/2,(p0[1]+p1[1])/2+dx*out);return m;
+  }
+  function skin(d){
+    const mat=lam({map:tex(d.cv),polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+    if(d.ev){mat.emissive=new THREE.Color(0xffffff);mat.emissiveMap=tex(d.ev);mat.emissiveIntensity=T.glow;}
+    return mat;
+  }
+  function tree(G,x,y,z,s,kind,i){
+    const t=new THREE.Group();t.position.set(x,y,z);t.scale.setScalar(s);G.add(t);
+    if(kind==='lolli'){
+      const st=mesh(t,new THREE.CylinderGeometry(0.16,0.16,6,6),lam({color:'#ffffff'}));st.position.y=3;
+      const d=mesh(t,new THREE.CylinderGeometry(2,2,0.5,22),lam({color:CANDY[i%CANDY.length]}));d.position.y=7;d.rotation.x=Math.PI/2;d.rotation.z=i*0.9;
+      const d2=mesh(t,new THREE.CylinderGeometry(1.1,1.1,0.56,18),lam({color:'#ffffff'}),false);d2.position.copy(d.position);d2.rotation.copy(d.rotation);
+    }else if(kind==='fir'){
+      const tr=mesh(t,new THREE.CylinderGeometry(0.25,0.3,1.2,6),lam({color:'#6b4226'}));tr.position.y=0.6;
+      const gm=lam({color:'#2f8a4c'});
+      [[1.9,2.8,2.2],[1.4,2.4,3.9],[0.9,2.0,5.4]].forEach(a=>{const m=mesh(t,new THREE.ConeGeometry(a[0],a[1],10),gm);m.position.y=a[2];});
+    }else{
+      const tr=mesh(t,new THREE.CylinderGeometry(0.22,0.28,3.2,6),lam({color:'#6b5443'}));tr.position.y=1.6;
+      const m=mesh(t,new THREE.SphereGeometry(2.4,12,9),lam({color:i%3?'#6f9460':'#89a86e'}));m.position.y=4.9;m.scale.y=1.15;
+    }
+  }
+  function plazaStuff(){
+    const piped=T.mode==='piped',ex=T.extras||[];
+    /* juletre på Ensjøplassen */
+    const G=new THREE.Group();G.position.set(61,0,31);G.scale.setScalar(1.9);model.add(G);
+    const tr=mesh(G,new THREE.CylinderGeometry(0.3,0.36,1.2,8),lam({color:'#6b4226'}));tr.position.y=0.6;
+    const green=lam({color:piped?'#2f8a4c':'#2e6b45'});
+    [[2.6,3.2,2.6],[2.0,2.8,4.6],[1.4,2.4,6.4]].forEach(a=>{const m=mesh(G,new THREE.ConeGeometry(a[0],a[1],14),green);m.position.y=a[2];});
+    const star=mesh(G,new THREE.OctahedronGeometry(0.5),new THREE.MeshBasicMaterial({color:'#ffd23f'}),false);star.position.y=8.0;
+    if(piped){
+      for(let i=0;i<38;i++){const yy=1.5+i*0.155,rad=Math.max(0.2,2.55*(1-(yy-1)/6.9)),a=i*0.95;
+        const s=new THREE.Mesh(new THREE.SphereGeometry(0.16,8,6),new THREE.MeshBasicMaterial({color:T.glow?(i%4?'#ffd98a':'#ff7a59'):CANDY[i%CANDY.length]}));s.position.set(Math.cos(a)*rad,yy,Math.sin(a)*rad);G.add(s);}
+      if(T.glow){const pl=new THREE.PointLight(0xffc878,1.5,120,2);pl.position.set(61,11,31);model.add(pl);}
+    }
+    /* flaggstang med NRK-flagg */
+    const pole=mesh(model,new THREE.CylinderGeometry(0.22,0.3,28,8),lam({color:piped?ICE:'#d6d6d6'}));pole.position.set(70,14,10);
+    const fc=document.createElement('canvas');fc.width=256;fc.height=160;const fg=fc.getContext('2d');fg.fillStyle='#1b62c9';fg.fillRect(0,0,256,160);
+    fg.fillStyle='#fff';fg.font='800 92px "Segoe UI",system-ui,Arial,sans-serif';fg.textAlign='center';fg.textBaseline='middle';fg.fillText('NRK',128,86);
+    const flag=mesh(model,new THREE.PlaneGeometry(11,6.9),lam({map:tex(fc),side:THREE.DoubleSide}),true);flag.position.set(70+5.7,24.2,10);
+    if(ex.includes('snowman')){
+      const S=new THREE.Group();S.position.set(27,0,60);S.scale.setScalar(2);model.add(S);const wmat=lam({color:'#fbfcff'});
+      [[0.95,0.9],[0.68,2.2],[0.46,3.1]].forEach(a=>{const m=mesh(S,new THREE.SphereGeometry(a[0],16,12),wmat);m.position.y=a[1];});
+      const nose=mesh(S,new THREE.ConeGeometry(0.1,0.5,8),lam({color:'#ff8a1f'}),false);nose.rotation.x=Math.PI/2;nose.position.set(0,3.12,0.62);
+    }
+    const kind=ex.includes('lollipops')?'lolli':piped?'fir':'leaf';
+    TREES.forEach((p,i)=>tree(model,p[0],0,p[1],kind==='lolli'?1.2:kind==='fir'?1.35:1.0+((i*7)%4)*0.13,kind,i));
+  }
+  function label(text,x,y,z){
+    const cv=document.createElement('canvas'),g=cv.getContext('2d'),fs=44,font='600 '+fs+'px system-ui,Segoe UI,sans-serif';g.font=font;
+    cv.width=Math.ceil(g.measureText(text).width)+52;cv.height=fs+34;g.font=font;
+    g.fillStyle='rgba(255,250,242,0.95)';rr(g,2,2,cv.width-4,cv.height-4,20);g.fill();g.strokeStyle='rgba(59,42,30,0.55)';g.lineWidth=3;g.stroke();
+    g.fillStyle='#3b2a1e';g.textAlign='center';g.textBaseline='middle';g.fillText(text,cv.width/2,cv.height/2+2);
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex(cv),depthTest:false,transparent:true,sizeAttenuation:false}));s.scale.set(0.021*cv.width/cv.height,0.021,1);s.position.set(x,y,z);s.renderOrder=10;return s;
+  }
+  function dispose(o){o.traverse(n=>{if(n.geometry)n.geometry.dispose();const ms=n.material?(Array.isArray(n.material)?n.material:[n.material]):[];ms.forEach(m=>{if(m.map)m.map.dispose();if(m.emissiveMap)m.emissiveMap.dispose();m.dispose();});});}
+
+  function build(key){
+    T=THEMES[key];
+    if(model){scene.remove(model);dispose(model);}
+    if(snow){scene.remove(snow);snow.geometry.dispose();snow.material.dispose();snow=null;}
+    model=new THREE.Group();scene.add(model);
+    stage.style.background=T.sky;stage.classList.toggle('dark',!!T.dark);
+    hemi.color.set(T.hemi[0]);hemi.groundColor.set(T.hemi[1]);hemi.intensity=T.hemi[2];sun.color.set(T.sun[0]);sun.intensity=T.sun[1];
+    const piped=T.mode==='piped',col=T.col,vk=T.simplify?'enkel':'detalj',P=POLY[vk],WS=WALLS[vk],N=T.simplify?16:24,white=T.dark?'#eef2fb':ICE;
+    /* bakkeplate */
+    const side=lam({color:piped?'#e9dfd0':'#a9a39a'}),gtop=lam({map:tex(drawGround(T))});
+    const board=new THREE.Mesh(new THREE.BoxGeometry(GND.w,2,GND.d),[side,side,gtop,side,side,side]);board.position.set(GND.x0+GND.w/2,-1,GND.z0+GND.d/2);board.receiveShadow=true;model.add(board);
+    /* sokkel med takpark */
+    const bb=bbox(P),tt=tex(drawTerrace(T,P,bb));tt.repeat.set(1/bb.w,1/bb.d);tt.offset.set(-bb.x0/bb.w,bb.z1/bb.d);
+    solid(model,P,HB,[lam({map:tt}),lam({color:col.up})]);
+    P.forEach((a,i)=>{const b=P[(i+1)%P.length];plane(model,b,a,0,HB,skin(drawWall({id:'S'+i,w:dist(a,b),h:HB,ws:WS[i]},T)));});
+    if(!T.simplify){
+      /* klokketårnet: en egen plate utenpå fasaden, midt over skjøten mellom de to veggene mot Ensjøplassen */
+      const E=P[4],F=P[5],Gp=P[6],l=dist(Gp,E),u=[(E[0]-Gp[0])/l,(E[1]-Gp[1])/l],nx=-u[1],nz=u[0],h=HB+0.5;
+      const box=mesh(model,new THREE.BoxGeometry(CW,h,1.1),lam({color:col.up}));box.rotation.y=Math.atan2(-u[1],u[0]);box.position.set(F[0]+nx*0.5,h/2,F[1]+nz*0.5);
+      plane(model,[F[0]-u[0]*CW/2,F[1]-u[1]*CW/2],[F[0]+u[0]*CW/2,F[1]+u[1]*CW/2],0,h,skin(drawWall({id:'CK',w:CW,h,ws:{plate:1}},T)),1.1);
+    }
+    /* trær i takparken */
+    const rt=rng(hash('trees'+vk)),got=[];
+    for(let i=0;i<900&&got.length<24;i++){const x=bb.x0+rt()*bb.w,z=bb.z0+rt()*bb.d;if(!onTerrace(P,x,z,3)||got.some(q=>Math.hypot(q[0]-x,q[1]-z)<7))continue;got.push([x,z]);}
+    got.forEach((q,i)=>tree(model,q[0],HB,q[1],piped?0.95:0.8+(i%3)*0.12,piped?'fir':'leaf',i));
+    /* kronen: N flate plater i ring, lameller i skjøtene, tak med rundt overlys */
+    const cg=new THREE.Group();cg.position.y=HB;model.add(cg);
+    const body=mesh(cg,new THREE.CylinderGeometry(RC,RC,HC,N),lam({color:piped?col.up:'#55616a'}));body.position.y=HC/2;
+    const wf=2*RC*Math.sin(Math.PI/N),cmat=skin(drawCrown(T,wf)),V=i=>{const a=i*2*Math.PI/N;return[RC*Math.sin(a),RC*Math.cos(a)];};
+    const fh=HC-DARK-0.2,fgeo=new THREE.BoxGeometry(0.6,fh,1.4),fm=[lam({color:piped?white:col.fin}),lam({color:'#e23b3b'})];
+    for(let i=0;i<N;i++){
+      plane(cg,V(i),V(i+1),0,HC,cmat);
+      const p=V(i),fin=mesh(cg,fgeo,fm[T.candy&&i%2?1:0]);fin.position.set(p[0]*(1+0.55/RC),DARK+fh/2,p[1]*(1+0.55/RC));fin.rotation.y=i*2*Math.PI/N;
+    }
+    const rd=drawCrownRoof(T),rmat=lam({map:tex(rd.cv)});
+    if(rd.ev){rmat.emissive=new THREE.Color(0xffffff);rmat.emissiveMap=tex(rd.ev);rmat.emissiveIntensity=T.glow;}
+    const roof=mesh(cg,new THREE.CircleGeometry(RC+0.6,72),rmat,false);roof.rotation.x=-Math.PI/2;roof.position.y=HC+0.72;
+    const rim=mesh(cg,new THREE.CylinderGeometry(RC+0.6,RC+0.6,0.7,72,1,true),lam({color:piped?white:col.crown}));rim.position.y=HC+0.36;
+    if(T.glow){const pl=new THREE.PointLight(0xffc878,0.9,150,2);pl.position.set(ATR.x,HB+HC+14,ATR.z);model.add(pl);}
+    plazaStuff();
+    const F2=T.simplify?[(P[2][0]+P[3][0])/2,(P[2][1]+P[3][1])/2]:P[5];
+    labels=[['Kronen – fire kontoretasjer',0,HB+HC+9,0],['Takparken',-40,HB+7,-41],['Hovedinngang · Ensjøplassen',F2[0]-4,10,F2[1]+16],['Klokkehjørnet',(T.simplify?P[2][0]-6:P[5][0])+7,HB+5,(T.simplify?P[2][1]+6:P[5][1])+7]]
+      .map(a=>{const s=label(a[0],a[1],a[2],a[3]);model.add(s);return s;});
+    labels.forEach(s=>s.visible=document.getElementById('lbl').checked);
+    if(T.snowfall){
+      const n=900,p=new Float32Array(n*3);for(let i=0;i<n;i++){p[i*3]=(Math.random()-0.5)*270;p[i*3+1]=Math.random()*140;p[i*3+2]=(Math.random()-0.5)*250;}
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
+      snow=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:1.3,transparent:true,opacity:0.85,depthWrite:false}));scene.add(snow);
+    }
+  }
+
+  /* ───── kamera ───── */
+  const RMIN=90,RMAX=720;
+  const VIEWS=[['Fra Ensjøplassen',{theta:0.78,phi:1.1,r:300}],['Fra Ensjøveien',{theta:2.55,phi:1.1,r:300}],['Fra parken i vest',{theta:-1.75,phi:1.1,r:300}],['Gateplan',{theta:0.95,phi:1.52,r:200}],['Ovenfra',{theta:0,phi:0.06,r:430}]];
+  const cam={theta:0.78,phi:1.1,r:300,tx:0,ty:14,tz:0},goal=Object.assign({},cam);
+  let autoRot=true;
+  const ptrs=new Map();let pinch=0;
+  const stopAuto=()=>{if(autoRot){autoRot=false;document.getElementById('rot').checked=false;}};
+  canvas.addEventListener('pointerdown',ev=>{canvas.setPointerCapture(ev.pointerId);ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY,b:ev.button,sh:ev.shiftKey});canvas.style.cursor='grabbing';stopAuto();});
+  canvas.addEventListener('pointermove',ev=>{
+    const p=ptrs.get(ev.pointerId);if(!p)return;const dx=ev.clientX-p.x,dy=ev.clientY-p.y;p.x=ev.clientX;p.y=ev.clientY;
+    if(ptrs.size===2){const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch)goal.r=clamp(goal.r*pinch/d,RMIN,RMAX);pinch=d;return;}
+    if(p.b===2||p.sh){const k=goal.r*0.0012,st=Math.sin(goal.theta),ct=Math.cos(goal.theta);goal.tx=clamp(goal.tx+(-ct*dx-st*dy)*k,-110,110);goal.tz=clamp(goal.tz+(st*dx-ct*dy)*k,-110,110);}
+    else{goal.theta-=dx*0.006;goal.phi=clamp(goal.phi-dy*0.005,0.05,1.53);}
+  });
+  const up=ev=>{ptrs.delete(ev.pointerId);pinch=0;if(!ptrs.size)canvas.style.cursor='grab';};
+  canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
+  canvas.addEventListener('contextmenu',ev=>ev.preventDefault());
+  canvas.addEventListener('wheel',ev=>{ev.preventDefault();goal.r=clamp(goal.r*Math.exp(ev.deltaY*0.0012),RMIN,RMAX);stopAuto();},{passive:false});
+  canvas.addEventListener('keydown',ev=>{const k=ev.key;if(k==='ArrowLeft')goal.theta-=0.12;else if(k==='ArrowRight')goal.theta+=0.12;else if(k==='ArrowUp')goal.phi=clamp(goal.phi-0.08,0.05,1.53);else if(k==='ArrowDown')goal.phi=clamp(goal.phi+0.08,0.05,1.53);else if(k==='+'||k==='=')goal.r=clamp(goal.r*0.9,RMIN,RMAX);else if(k==='-')goal.r=clamp(goal.r*1.1,RMIN,RMAX);else return;ev.preventDefault();stopAuto();});
+  function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+  new ResizeObserver(resize).observe(stage);resize();
+
+  let last=performance.now();
+  function frame(now){
+    const dt=Math.min(0.05,(now-last)/1000);last=now;
+    if(autoRot&&!ptrs.size)goal.theta+=dt*0.1;
+    for(const k in cam)cam[k]+=(goal[k]-cam[k])*0.14;
+    const sp=Math.sin(cam.phi),cp=Math.cos(cam.phi);
+    camera.position.set(cam.tx+cam.r*sp*Math.sin(cam.theta),cam.ty+cam.r*cp,cam.tz+cam.r*sp*Math.cos(cam.theta));camera.lookAt(cam.tx,cam.ty,cam.tz);
+    if(snow){const a=snow.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt*(6+(i%5)*1.4);if(y<0)y+=140;a.setY(i,y);a.setX(i,a.getX(i)+Math.sin(now*0.0006+i)*dt*1.4);}a.needsUpdate=true;}
+    renderer.render(scene,camera);requestAnimationFrame(frame);
+  }
+
+  /* ───── grensesnitt ───── */
+  const tabs=document.getElementById('tabs'),views=document.getElementById('views'),prop=document.getElementById('prop');
+  function select(key){
+    build(key);const t=THEMES[key];
+    [...tabs.children].forEach(b=>b.setAttribute('aria-selected',b.dataset.key===key));
+    prop.innerHTML='<h3>Forslag '+t.nr+': '+t.name+'</h3><p>'+t.text+'</p><ul>'+t.how.map(h=>'<li>'+h+'</li>').join('')+'</ul><div class="meta"><span class="stars">'+'★'.repeat(t.stars)+'☆'.repeat(5-t.stars)+'</span> '+t.level+'</div>';
+    dims();malLink();
+  }
+  function malLink(){document.getElementById('maler').href='nrk-bakemaler.html?v='+(T.simplify?'enkel':'detalj')+'&s='+document.getElementById('scale').value;}
+  Object.values(THEMES).forEach(t=>{const b=document.createElement('button');b.className='tab';b.dataset.key=t.key;b.setAttribute('role','tab');b.innerHTML='<b>'+t.nr+'</b>'+t.name;b.onclick=()=>select(t.key);tabs.appendChild(b);});
+  VIEWS.forEach(v=>{const b=document.createElement('button');b.className='view';b.textContent=v[0];b.onclick=()=>{stopAuto();const d=v[1].theta-goal.theta;goal.theta+=Math.atan2(Math.sin(d),Math.cos(d));goal.phi=v[1].phi;goal.r=v[1].r;goal.tx=0;goal.tz=0;};views.appendChild(b);});
+  document.getElementById('lbl').onchange=ev=>labels.forEach(s=>s.visible=ev.target.checked);
+  document.getElementById('rot').onchange=ev=>{autoRot=ev.target.checked;};
+  document.getElementById('facts').innerHTML=FACTS.map(f=>'<div class="fact"><span class="sw" style="background:'+f[0]+'"></span><div><b>'+f[1]+'</b>'+f[2]+'</div></div>').join('');
+
+  function dims(){
+    const sc=+document.getElementById('scale').value,cm=m=>m*100/sc,vk=T.simplify?'enkel':'detalj',P=POLY[vk],WS=WALLS[vk],N=T.simplify?16:24;
+    const bb=bbox(P),len=P.map((a,i)=>dist(a,P[(i+1)%P.length])),per=len.reduce((a,b)=>a+b,0),wf=2*RC*Math.sin(Math.PI/N);
+    const area=(per*HB*1.1+polyArea(P)+N*wf*HC+Math.PI*RC*RC)*cm(1)*cm(1),sheets=Math.ceil(area*1.25/1200);
+    document.getElementById('dims').innerHTML=
+      '<div class="sum"><span>Sokkel, største mål</span><b>'+nb(cm(bb.w))+' × '+nb(cm(bb.d))+' cm</b>'+
+      '<span>Sokkelens høyde</span><b>'+nb(cm(HB))+' cm</b>'+
+      '<span>Krone, diameter × høyde</span><b>'+nb(cm(2*RC))+' × '+nb(cm(HC))+' cm</b>'+
+      '<span>Høyde i alt</span><b>'+nb(cm(HB+HC))+' cm</b>'+
+      '<span>Pepperkake i alt</span><b>ca. '+Math.round(area/100)*100+' cm² ≈ '+sheets+' stekebrett</b></div>'+
+      '<table><tr><th>Sokkelvegg</th><th class="n">Lengde</th></tr>'+
+      WS.map((w,i)=>'<tr><td><b>S'+(i+1)+'</b> '+w.n+'</td><td class="n">'+nb(cm(len[i]))+'</td></tr>').join('')+
+      '</table><p class="meta">Alle mål i cm. Kronen bygges av '+N+' like plater på '+nb(cm(wf))+' × '+nb(cm(HC))+' cm. Takterrassen og kronetaket deles i flere biter i malene, så alt får plass på A4-ark og vanlige stekebrett (regnet som 30 × 40 cm med 25 % svinn).</p>';
+  }
+  document.getElementById('scale').onchange=()=>{dims();malLink();};
+  select('real');requestAnimationFrame(frame);
+  window.__pk={select,goal,stopAuto};
+}
+})();
+</script>
+</body>
+</html>
