@@ -87,16 +87,21 @@ const CH=2.6,PLINTH=0.9;
 const BLD={
   A:{id:'A',adr:'Helgesens gate 5',type:'L',pos:[0,0],rot:0,La:20,Da:11,Lb:23.5,Db:11,eave:15.0,rise:2.6,floors:[3.9,3.5,3.4,3.3],
      fac:{a:{axes:8,ground:['g','w','w','s','sd','w','w','w']},ch:{axes:1,ground:['w']},b:{axes:9,ground:['w','w','w','w','d','w','w','w','w']},ya:{axes:4},yb:{axes:5}},
+     /* few = færre vindusakser i den detaljerte varianten (samme vindusform); fac er det virkelige antallet og grunnlaget for den forenklede */
+     few:{a:{axes:4,ground:['g','s','sd','w']},b:{axes:5,ground:['w','w','d','w','w']},ya:{axes:2},yb:{axes:3}},
      nm:{a:'Helgesens gate',b:'Steenstrups gate',endA:'Markveien 27',endB:'Steenstrups gate 5'},farge:'salviegrønn'},
   B:{id:'B',adr:'Markveien 27',type:'L',pos:[40,0],rot:-Math.PI/2,La:22,Da:11.5,Lb:20,Db:11.5,eave:11.6,rise:2.6,mansard:true,floors:[4.0,3.5,3.2],
      fac:{a:{axes:8,ground:['w','A','w','w','w','w','s','s']},ch:{axes:1,ground:['sd']},b:{axes:7,ground:['s','w','w','w','w','w','w']},ya:{axes:4},yb:{axes:3}},
+     few:{a:{axes:5,ground:['w','A','w','w','s']},b:{axes:4,ground:['s','w','w','w']},ya:{axes:2},yb:{axes:2}},
      nm:{a:'Markveien',b:'Helgesens gate',endA:'Markveien 29',endB:'Helgesens gate 5'},farge:'kremhvit, svart mansardtak'},
   C:{id:'C',adr:'Steenstrups gate 5',type:'I',x0:0,x1:12,z0:23.5,z1:46,street:'W',eave:14.6,rise:2.7,floors:[3.8,3.4,3.3,3.2],
      fac:{s:{axes:10,ground:['w','w','w','w','p','w','w','w','w','w']},y:{axes:10}},
-     nm:{s:'Steenstrups gate',n:'Helgesens gate 5'},endText:'GOD',farge:'lakserosa',port:{kind:'door',w:1.8,hf:0.8}},
+     few:{s:{axes:5,ground:['w','w','p','w','w']},y:{axes:5}},
+     nm:{s:'Steenstrups gate',n:'Helgesens gate 5'},endText:'GOD',farge:'lakserosa',port:{kind:'door',w:2.3,hf:0.86}},
   D:{id:'D',adr:'Markveien 29',type:'I',x0:28.5,x1:40,z0:22,z1:44.5,street:'E',eave:13.8,rise:2.6,floors:[3.6,3.2,3.1,3.0],
      fac:{s:{axes:9,ground:['w','w','w','w','p','w','w','w','w']},y:{axes:9}},
-     nm:{s:'Markveien',n:'Markveien 27'},endText:'JUL',farge:'hvit',port:{kind:'iron',w:2.0,hf:0.74}}
+     few:{s:{axes:5,ground:['w','w','p','w','w']},y:{axes:5}},
+     nm:{s:'Markveien',n:'Markveien 27'},endText:'JUL',farge:'hvit',port:{kind:'iron',w:2.5,hf:0.83}}
 };
 const VAR={
   detalj:{name:'Detaljert (forslag 1, 2 og 4)',chamfer:true},
@@ -112,7 +117,7 @@ function toWorld(b,p){if(b.type!=='L')return p;const c=Math.cos(b.rot),s=Math.si
 
 /* Vinduer og dører på en fasade (meter, x fra venstre sett utenfra, y fra bakken) */
 function axesOf(b,key,V){
-  const fc=b.fac[key]||{};let axes=fc.axes||0,ground=fc.ground?fc.ground.slice():null;
+  const fc=(!V.simplify&&b.few&&b.few[key])||b.fac[key]||{};let axes=fc.axes||0,ground=fc.ground?fc.ground.slice():null;
   if(V.simplify&&axes>1){
     const n2=Math.max(2,Math.round(axes/2)),pr=['p','g','A','d','sd','s','w'];
     if(ground){const g2=[];for(let i=0;i<n2;i++){const a=ground[Math.min(axes-1,2*i)],c=ground[Math.min(axes-1,2*i+1)];g2.push(pr.indexOf(a)<=pr.indexOf(c)?a:c);}ground=g2;}
@@ -126,7 +131,7 @@ function axesOf(b,key,V){
 function portDims(b,V){
   if(!b.port)return null;
   const fl=scaleFloors(b.floors,V.uniform||b.eave),s=axesOf(b,'s',V),w=b.z1-b.z0,m=Math.min(0.5,w*0.04),pitch=(w-2*m)/s.axes;
-  return{u:m+(s.ground.indexOf('p')+0.5)*pitch,gw:b.port.w*(V.simplify?1.35:1),top:PLINTH+fl[0]*b.port.hf};
+  return{u:m+(s.ground.indexOf('p')+0.5)*pitch,gw:b.port.w*(V.simplify?1.2:1),top:PLINTH+fl[0]*b.port.hf};
 }
 function facadeShapes(b,key,kind,w,V){
   const{axes,ground}=axesOf(b,key,V),pd=portDims(b,V);

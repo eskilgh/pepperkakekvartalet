@@ -96,6 +96,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin:4px 0;cursor:pointer}
       Historikk: <a href="https://oslobyleksikon.no/side/Steenstrups_gate" target="_blank" rel="noopener">Oslo byleksikon</a> og
       <a href="https://no.wikipedia.org/wiki/Markveien_(Oslo)" target="_blank" rel="noopener">Wikipedia</a>.
       Bakgårdsfasader, takform og piper er ikke synlige fra gata og er forenklet. Hesteskoen er rettet opp til rette vinkler.
+      Modellen har omtrent halvparten så mange vindusakser som de virkelige gårdene (vindusformen er beholdt), og portåpningene er gjort noe større, så det blir enklere å bake.
     </div>
   </aside>
 </div>
@@ -116,20 +117,26 @@ const PLINTH=0.9;
 const BLD={
   A:{id:'A',adr:'Helgesens gate 5',type:'L',pos:[0,0],rot:0,La:20,Da:11,Lb:23.5,Db:11,eave:15.0,rise:2.6,floors:[3.9,3.5,3.4,3.3],
      fac:{a:{axes:8,ground:['g','w','w','s','sd','w','w','w']},ch:{axes:1,ground:['w']},b:{axes:9,ground:['w','w','w','w','d','w','w','w','w']},ya:{axes:4},yb:{axes:5}},
+     /* few = færre vindusakser i de detaljerte forslagene (samme vindusform); fac er det virkelige antallet og brukes som grunnlag for det forenklede */
+     few:{a:{axes:4,ground:['g','s','sd','w']},b:{axes:5,ground:['w','w','d','w','w']},ya:{axes:2},yb:{axes:3}},
      orn:{bands:true,corn:[1,2],pil:[1],quoins:true,rustic:true},lab:[8,8]},
   B:{id:'B',adr:'Markveien 27',type:'L',pos:[40,0],rot:-Math.PI/2,La:22,Da:11.5,Lb:20,Db:11.5,eave:11.6,rise:2.6,mansard:true,floors:[4.0,3.5,3.2],
      fac:{a:{axes:8,ground:['w','A','w','w','w','w','s','s']},ch:{axes:1,ground:['sd']},b:{axes:7,ground:['s','w','w','w','w','w','w']},ya:{axes:4},yb:{axes:3}},
+     few:{a:{axes:5,ground:['w','A','w','w','s']},b:{axes:4,ground:['s','w','w','w']},ya:{axes:2},yb:{axes:2}},
      orn:{bands:true,corn:[1],rustic:true},lab:[32,8]},
   C:{id:'C',adr:'Steenstrups gate 5',type:'I',x0:0,x1:12,z0:23.5,z1:46,street:'W',eave:14.6,rise:2.7,floors:[3.8,3.4,3.3,3.2],
      fac:{s:{axes:10,ground:['w','w','w','w','p','w','w','w','w','w'],pilasters:[0,2,8,10]},y:{axes:10},e:{axes:0}},
+     few:{s:{axes:5,ground:['w','w','p','w','w'],pilasters:[0,1,4,5]},y:{axes:5}},
      orn:{bands:true,rustic:true},lab:[6,35],endText:'GOD',
-     /* porten slik den er i Street View: rett overligger, rød tofløyet dør med glass og høyt overlys */
-     port:{kind:'door',w:1.8,hf:0.8,nr:'5'}},
+     /* porten slik den er i Street View: rett overligger, rød tofløyet dør med glass og høyt overlys.
+        Åpningen er gjort noe større enn i virkeligheten (ca. 1,7 × 3,9 m) så portrommet blir lettere å bake og se inn i. */
+     port:{kind:'door',w:2.3,hf:0.86,nr:'5'}},
   D:{id:'D',adr:'Markveien 29',type:'I',x0:28.5,x1:40,z0:22,z1:44.5,street:'E',eave:13.8,rise:2.6,floors:[3.6,3.2,3.1,3.0],
      fac:{s:{axes:9,ground:['w','w','w','w','p','w','w','w','w']},y:{axes:9},e:{axes:0}},
+     few:{s:{axes:5,ground:['w','w','p','w','w']},y:{axes:5}},
      orn:{bands:false},lab:[34,33],endText:'JUL',
-     /* midt på fasaden: rett åpning med svart smijernsport, mørkt overfelt, husnummerskilt og kuppellampe */
-     port:{kind:'iron',w:2.0,hf:0.74,nr:'29',lamp:true}}
+     /* midt på fasaden: rett åpning med svart smijernsport, mørkt overfelt, husnummerskilt og kuppellampe (virkelig åpning ca. 1,9 × 3,3 m) */
+     port:{kind:'iron',w:2.5,hf:0.83,nr:'29',lamp:true}}
 };
 
 /* ───────────── Forslagene ───────────── */
@@ -447,8 +454,10 @@ function start(){
     const m=mesh(G,new THREE.BoxGeometry(w+2*ext,hh,th),mat);m.rotation.y=Math.atan2(-dz,dx);
     m.position.set((p0[0]+p1[0])/2-dz*o,yc,(p0[1]+p1[1])/2+dx*o);
   }
+  /* fasadeoppsett: de detaljerte forslagene bruker «few» (færre akser), det forenklede halverer det virkelige antallet */
+  const facOf=(b,key)=>(!T.simplify&&b.few&&b.few[key])||b.fac[key]||{};
   function spec(b,key,kind){
-    const f=b.fac[key]||{},eave=T.uniform||b.eave;let axes=f.axes||0,ground=f.ground?f.ground.slice():null,pil=f.pilasters?f.pilasters.slice():null;
+    const f=facOf(b,key),eave=T.uniform||b.eave;let axes=f.axes||0,ground=f.ground?f.ground.slice():null,pil=f.pilasters?f.pilasters.slice():null;
     if(T.simplify&&axes>1){
       const n2=Math.max(2,Math.round(axes/2)),pr=['p','g','A','d','sd','s','w'];
       if(ground){const g2=[];for(let i=0;i<n2;i++){const a=ground[Math.min(axes-1,2*i)],c=ground[Math.min(axes-1,2*i+1)];g2.push(pr.indexOf(a)<=pr.indexOf(c)?a:c);}ground=g2;}
@@ -459,7 +468,7 @@ function start(){
     if(b.port&&key==='y'){const s=spec(b,'s','street');axes=s.axes;ground=new Array(axes).fill('w');ground[axes-1-s.ground.indexOf('p')]='p';yardDoor=-1;}
     const floors=scaleFloors(b.floors,eave),P=b.port;
     /* portåpningen: virkelig bredde (litt større i det forenklede forslaget), høyde som andel av 1. etasje */
-    const port=P?{kind:P.kind,nr:P.nr,lamp:P.lamp,gw:P.w*(T.simplify?1.35:1),top:PLINTH+floors[0]*P.hf}:null;
+    const port=P?{kind:P.kind,nr:P.nr,lamp:P.lamp,gw:P.w*(T.simplify?1.2:1),top:PLINTH+floors[0]*P.hf}:null;
     return{id:b.id+key,kind,plinth:PLINTH,floors,axes,ground,pilasters:pil,orn:kind==='street'?b.orn:{},col:T.b[b.id],yardDoor,text:b.endText,port};
   }
   function portOf(b){
@@ -544,8 +553,8 @@ function start(){
     const ridge=roofL(G,b,c,eave,wm);
     if(b.mansard&&!T.simplify){
       const y=eave+0.45;
-      axisPts(fa[0],fa[1],b.fac.a.axes).forEach((p,i,a)=>{if(i>0&&i<a.length-1)dormer(G,p,[0,-1],y,col);});
-      axisPts(fb[0],fb[1],b.fac.b.axes).forEach((p,i,a)=>{if(i>0&&i<a.length-1)dormer(G,p,[-1,0],y,col);});
+      axisPts(fa[0],fa[1],facOf(b,'a').axes).forEach((p,i,a)=>{if(i>0&&i<a.length-1)dormer(G,p,[0,-1],y,col);});
+      axisPts(fb[0],fb[1],facOf(b,'b').axes).forEach((p,i,a)=>{if(i>0&&i<a.length-1)dormer(G,p,[-1,0],y,col);});
       if(c)dormer(G,[c/2,c/2],[-0.7071,-0.7071],y,col);
     }
     [[La*0.45,Da/2],[La*0.85,Da/2],[Db/2,Lb*0.5],[Db/2,Lb*0.86]].forEach(p=>chimney(G,p[0],p[1],ridge-0.5));
